@@ -89,7 +89,9 @@ jobs:
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-
+          restore-keys: |
+            ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-${{ env.CACHE_KEY }}-
+            ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-
 
       - name: Restore Libraries cache
         id: cache-libs
@@ -97,7 +99,9 @@ jobs:
         with:
           path: ${{ env.LibrariesPath }}
           key: ${{ runner.OS }}-x64-ayu-libs-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-x64-ayu-libs-
+          restore-keys: |
+            ${{ runner.OS }}-x64-ayu-libs-${{ env.CACHE_KEY }}-
+            ${{ runner.OS }}-x64-ayu-libs-
 
       - name: Prepare Libraries
         run: |
@@ -105,14 +109,14 @@ jobs:
           %TBUILD%\tdesktop\Telegram\build\prepare\win.bat silent
 
       - name: Save ThirdParty cache
-        if: always() && steps.cache-third-party.outputs.cache-hit != 'true'
+        if: steps.cache-third-party.outputs.matched-key == ''
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Save Libraries cache
-        if: always() && steps.cache-libs.outputs.cache-hit != 'true'
+        if: steps.cache-libs.outputs.matched-key == ''
         uses: actions/cache/save@v4
         with:
           path: ${{ env.LibrariesPath }}
@@ -126,20 +130,28 @@ jobs:
         run: |
           cd %TBUILD%\tdesktop\Telegram
           call configure.bat ^
-          x64 ^
+          -G "Ninja Multi-Config" ^
           -D TDESKTOP_API_ID=${{ inputs.api_id || '611335' }} ^
           -D TDESKTOP_API_HASH=${{ inputs.api_hash || 'd524b414d21f4d37f08684c1df41ac9c' }} ^
           -D CMAKE_CONFIGURATION_TYPES=Release ^
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
 
-          cmake --build ..\out --config Release --parallel
+          cmake --build ..\out --config Release -j 3
 
       - name: Package EXE
         shell: pwsh
         run: |
           $outDir = "$env:TBUILD\tdesktop\out\Release"
+          if (-not (Test-Path "$outDir\Telegram.exe")) {
+            $found = Get-ChildItem -Path "$env:TBUILD\tdesktop\out" -Filter "Telegram.exe" -Recurse | Select-Object -First 1
+            if ($found) { $outDir = $found.DirectoryName }
+          }
+          if (-not (Test-Path "$outDir\Telegram.exe")) {
+            throw "Telegram.exe not found under $env:TBUILD\tdesktop\out"
+          }
           $pkgDir = "$env:GITHUB_WORKSPACE\artifact"
           New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
           Copy-Item "$outDir\Telegram.exe" "$pkgDir\"
