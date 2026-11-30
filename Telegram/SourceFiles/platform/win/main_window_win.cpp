@@ -48,7 +48,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
-#include "ayu/ui/ayu_logo.h"
 #include "platform/win/windows_app_user_model_id.h"
 #include <QtCore/QDir>
 #include <propkey.h>
@@ -134,10 +133,6 @@ void UpdateTaskbarRelaunchIcon(HWND hWnd) {
 	};
 
 	setString(AppUserModelId::Key(), AppUserModelId::Id());
-	setString(
-		PKEY_AppUserModel_RelaunchIconResource,
-		QDir::toNativeSeparators(AyuAssets::appIcoPath()).toStdWString()
-			+ L",0");
 	propertyStore->Commit();
 }
 

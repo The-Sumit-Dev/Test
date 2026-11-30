@@ -111,9 +111,20 @@ constexpr auto kPlayStatusLimit = 12;
 
 [[nodiscard]] rpl::producer<TextWithEntities> SetStatusLabel(
 		not_null<Main::Session*> session) {
-	return tr::ayu_AyuPreferences() | rpl::map([](const QString& text) {
-		return tr::link(text);
-	});
+	const auto self = session->user();
+	return session->changes().peerFlagsValue(
+		self,
+		Data::PeerUpdate::Flag::EmojiStatus
+	) | rpl::map([=] {
+		return !!self->emojiStatusId();
+	}) | rpl::distinct_until_changed() | rpl::map([](bool has) {
+		const auto makeLink = [](const QString &text) {
+			return tr::link(text);
+		};
+		return (has
+			? tr::lng_menu_change_status
+			: tr::lng_menu_set_status)(makeLink);
+	}) | rpl::flatten_latest();
 }
 
 } // namespace
@@ -392,8 +403,8 @@ MainMenu::MainMenu(
 	parentResized();
 
 	_telegram->setMarkedText(tr::link(
-		u"AyuGram Desktop"_q,
-		u"https://ayugram.one"_q));
+		u"Telegram Desktop"_q,
+		u"https://desktop.telegram.org"_q));
 	_telegram->setLinksTrusted();
 	// The canary version is too long for the "Version {version}" form.
 	_version->setMarkedText(
@@ -670,7 +681,7 @@ void MainMenu::setupAccountsToggle() {
 
 void MainMenu::setupSetEmojiStatus() {
 	_setEmojiStatus->overrideLinkClickHandler([=] {
-		_controller->showSettings(Settings::AyuMain::Id());
+		chooseEmojiStatus();
 	});
 }
 

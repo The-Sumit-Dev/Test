@@ -204,7 +204,7 @@ private:
 
 	object_ptr<Ui::FadeWrap<Ui::IconButton>> _back;
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _update = { nullptr };
-	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _settings;
+	object_ptr<Ui::FadeWrap<Ui::IconButton>> _settings;
 	object_ptr<Ui::FadeWrap<Ui::FlatLabel>> _testModeLabel = { nullptr };
 
 	object_ptr<Ui::FadeWrap<Ui::RoundButton>> _next;
@@ -222,5 +222,7 @@ private:
 	mtpRequestId _resetRequest = 0;
 
 };
+
+void ShowConfigurationsBox(not_null<Ui::GenericBox*> box);
 
 } // namespace Intro

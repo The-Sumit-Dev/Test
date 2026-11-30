@@ -8,7 +8,6 @@
 
 #include "ayu/utils/windows_utils.h"
 
-#include "ayu/ui/ayu_logo.h"
 #include "base/platform/win/base_windows_winrt.h"
 #include "platform/win/windows_app_user_model_id.h"
 
@@ -157,13 +156,6 @@ void processNewShortcuts(const QString &iconPath) {
 }
 
 void reloadAppIconFromTaskBar() {
-	const auto iconPath = AyuAssets::appIcoPath();
-
-	processNewPinned(iconPath);
-	processNewShortcuts(iconPath);
-	processLegacy(iconPath);
-
-	SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);
 }
 
 #endif

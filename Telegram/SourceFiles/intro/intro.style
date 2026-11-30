@@ -175,6 +175,11 @@ introBackButton: IconButton(defaultIconButton) {
 	ripple: defaultRippleAnimationBgOver;
 }
 
+introSettingsButton: IconButton(introBackButton) {
+	icon: icon {{ "menu/settings", windowSubTextFg }};
+	iconOver: icon {{ "menu/settings", windowSubTextFgOver }};
+}
+
 introQrTop: -18px;
 introQrPixel: 50px; // large enough
 introQrMaxSize: 180px;

@@ -1414,12 +1414,24 @@ void AddRegistrationOrCreationButton(
 	const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
 	fitLabelToButton(registrationDateButton, idInfo.text, rightSkip);
 	fitLabelToButton(registrationDateButton, idInfo.subtext, rightSkip);
-	registrationDateButton->setClickedCallback([=] {
+	const auto activeTooltip = std::make_shared<QPointer<Ui::ImportantTooltip>>();
+	const auto hideTooltip = [=] {
+		if (*activeTooltip) {
+			(*activeTooltip)->toggleAnimated(false);
+		}
+	};
+	const auto showTooltip = [=](bool requireHover) {
+		if (*activeTooltip) {
+			return;
+		}
 		const auto weak = QPointer<Ui::IconButton>(registrationDateButton);
 		getRegistrationDate(
 			peer,
 			[=](const TextWithEntities &result) {
-				if (result.empty() || !weak) {
+				if (result.empty() || !weak || *activeTooltip) {
+					return;
+				}
+				if (requireHover && !weak->isOver()) {
 					return;
 				}
 				const auto parent = weak->window();
@@ -1431,6 +1443,7 @@ void AddRegistrationOrCreationButton(
 						st::boxWideWidth,
 						st::registrationDateImportantTooltipLabel),
 					st::defaultImportantTooltip);
+				*activeTooltip = tooltip;
 				tooltip->toggleFast(false);
 
 				const auto geometry = Ui::MapFrom(
@@ -1449,7 +1462,10 @@ void AddRegistrationOrCreationButton(
 				tooltip->pointAt(geometry, RectPart::Top, countPosition);
 
 				const auto weakTooltip = QPointer(tooltip);
-				tooltip->setHiddenCallback([weakTooltip] {
+				tooltip->setHiddenCallback([weakTooltip, activeTooltip] {
+					if (*activeTooltip == weakTooltip) {
+						*activeTooltip = nullptr;
+					}
 					if (weakTooltip) {
 						weakTooltip->deleteLater();
 					}
@@ -1469,6 +1485,17 @@ void AddRegistrationOrCreationButton(
 
 				tooltip->toggleAnimated(true);
 			});
+	};
+	registrationDateButton->events(
+	) | rpl::on_next([=](not_null<QEvent*> e) {
+		if (e->type() == QEvent::Enter) {
+			showTooltip(true);
+		} else if (e->type() == QEvent::Leave) {
+			hideTooltip();
+		}
+	}, registrationDateButton->lifetime());
+	registrationDateButton->setClickedCallback([=] {
+		showTooltip(false);
 		return false;
 	});
 }
@@ -1858,9 +1885,6 @@ Section DetailsFiller::makeInfo() {
 		}
 
 		{
-			const auto dataCenter = getPeerDC(_peer);
-			const auto idLabel = dataCenter.isEmpty() ? u"ID"_q : dataCenter;
-
 			auto idDrawableText = IDValue(
 				user
 			) | rpl::map([](TextWithEntities &&text)
@@ -1868,7 +1892,7 @@ Section DetailsFiller::makeInfo() {
 				return Ui::Text::Code(text.text);
 			});
 			auto idInfo = addInfoOneLine(
-				rpl::single(idLabel),
+				rpl::single(u"ID"_q),
 				std::move(idDrawableText),
 				tr::ayu_ContextCopyID(tr::now)
 			);
@@ -1974,9 +1998,6 @@ Section DetailsFiller::makeInfo() {
 		}
 
 		if (!_topic) {
-			const auto dataCenter = getPeerDC(_peer);
-			const auto idLabel = dataCenter.isEmpty() ? u"ID"_q : dataCenter;
-
 			auto idDrawableText = IDValue(
 				_peer
 			) | rpl::map([](TextWithEntities &&text)
@@ -1984,7 +2005,7 @@ Section DetailsFiller::makeInfo() {
 				return Ui::Text::Code(text.text);
 			});
 			auto idInfo = addInfoOneLine(
-				idLabel,
+				u"ID"_q,
 				std::move(idDrawableText),
 				tr::ayu_ContextCopyID(tr::now)
 			);

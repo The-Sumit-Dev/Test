@@ -5,13 +5,13 @@
 //
 // Copyright @Radolyn, 2026
 #include "ayu/ayu_settings.h"
+#include "config.h"
 
 #include "lang_auto.h"
 #include "tray.h"
 #include "ayu/ayu_ui_settings.h"
 #include "ayu/ayu_worker.h"
 #include "ayu/features/streamer_mode/streamer_mode.h"
-#include "ayu/ui/ayu_logo.h"
 #include "core/application.h"
 #include "features/filters/filters_cache_controller.h"
 #include "features/translator/ayu_translator.h"
@@ -355,8 +355,7 @@ void from_json(const nlohmann::json &j, MessageShotSettings &s) {
 }
 
 AyuSettings::AyuSettings()
-: _appIcon(AyuAssets::DEFAULT_ICON)
-, _editedMark(Core::IsAppLaunched() ? tr::lng_edited(tr::now) : QString("edited")) {
+: _editedMark(Core::IsAppLaunched() ? tr::lng_edited(tr::now) : QString("edited")) {
 }
 
 AyuSettings &AyuSettings::getInstance() {
@@ -699,12 +698,6 @@ void AyuSettings::setShowPrivateChatReactions(bool val) {
 	save();
 }
 
-void AyuSettings::setAppIcon(const QString &val) {
-	if (_appIcon.current() == val) return;
-	_appIcon = val;
-	save();
-}
-
 void AyuSettings::setSimpleQuotesAndReplies(bool val) {
 	if (_simpleQuotesAndReplies.current() == val) return;
 	_simpleQuotesAndReplies = val;
@@ -1042,6 +1035,36 @@ void AyuSettings::setImproveLinkPreviews(bool val) {
 	save();
 }
 
+int AyuSettings::effectiveApiId() const {
+	return (_useCustomApi.current() && _customApiId.current() > 0)
+		? _customApiId.current()
+		: ApiId;
+}
+
+QString AyuSettings::effectiveApiHash() const {
+	return (_useCustomApi.current() && !_customApiHash.current().isEmpty())
+		? _customApiHash.current()
+		: QString::fromLatin1(ApiHash);
+}
+
+void AyuSettings::setUseCustomApi(bool val) {
+	if (_useCustomApi.current() == val) return;
+	_useCustomApi = val;
+	save();
+}
+
+void AyuSettings::setCustomApiId(int val) {
+	if (_customApiId.current() == val) return;
+	_customApiId = val;
+	save();
+}
+
+void AyuSettings::setCustomApiHash(const QString &val) {
+	if (_customApiHash.current() == val) return;
+	_customApiHash = val;
+	save();
+}
+
 void AyuSettings::setCrashReporting(bool val) {
 	if (_crashReporting.current() == val) return;
 	_crashReporting = val;
@@ -1106,7 +1129,6 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"showChannelReactions", s._showChannelReactions.current()},
 		{"showGroupReactions", s._showGroupReactions.current()},
 		{"showPrivateChatReactions", s._showPrivateChatReactions.current()},
-		{"appIcon", s._appIcon.current()},
 		{"simpleQuotesAndReplies", s._simpleQuotesAndReplies.current()},
 		{"hideFastShare", s._hideFastShare.current()},
 		{"replaceBottomInfoWithIcons", s._replaceBottomInfoWithIcons.current()},
@@ -1165,6 +1187,9 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"avatarCorners", s._avatarCorners.current()},
 		{"singleCornerRadius", s._singleCornerRadius.current()},
 		{"streamerMode", s._streamerMode.current()},
+		{"useCustomApi", s._useCustomApi.current()},
+		{"customApiId", s._customApiId.current()},
+		{"customApiHash", s._customApiHash.current()},
 		{"messageShotSettings", s._messageShotSettings}
 	};
 }
@@ -1210,7 +1235,6 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._showChannelReactions = j.value("showChannelReactions", defaults._showChannelReactions.current());
 	s._showGroupReactions = j.value("showGroupReactions", defaults._showGroupReactions.current());
 	s._showPrivateChatReactions = j.value("showPrivateChatReactions", defaults._showPrivateChatReactions.current());
-	s._appIcon = j.value("appIcon", defaults._appIcon.current());
 	s._simpleQuotesAndReplies = j.value("simpleQuotesAndReplies", defaults._simpleQuotesAndReplies.current());
 	s._hideFastShare = j.value("hideFastShare", defaults._hideFastShare.current());
 	s._replaceBottomInfoWithIcons = j.value("replaceBottomInfoWithIcons", defaults._replaceBottomInfoWithIcons.current());
@@ -1269,6 +1293,9 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._avatarCorners = j.value("avatarCorners", defaults._avatarCorners.current());
 	s._singleCornerRadius = j.value("singleCornerRadius", defaults._singleCornerRadius.current());
 	s._streamerMode = j.value("streamerMode", defaults._streamerMode.current());
+	s._useCustomApi = j.value("useCustomApi", defaults._useCustomApi.current());
+	s._customApiId = j.value("customApiId", defaults._customApiId.current());
+	s._customApiHash = j.value("customApiHash", defaults._customApiHash.current());
 
 	if (j.contains("messageShotSettings") && j["messageShotSettings"].is_object()) {
 		j["messageShotSettings"].get_to(s._messageShotSettings);

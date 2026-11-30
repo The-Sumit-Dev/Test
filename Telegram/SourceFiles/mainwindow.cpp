@@ -291,7 +291,7 @@ void MainWindow::setupIntro(
 		accountBeforeIntro);
 	created->showSettingsRequested(
 	) | rpl::on_next([=] {
-		showSettings();
+		controller().show(Box(Intro::ShowConfigurationsBox));
 	}, created->lifetime());
 
 	clearWidgets();

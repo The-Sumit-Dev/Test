@@ -29,8 +29,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
+#include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/fade_wrap.h"
+#include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/vertical_layout.h"
+#include "ayu/ayu_settings.h"
+#include "styles/style_layers.h"
 #include "ui/ui_utility.h"
 #include "boxes/abstract_box.h"
 #include "core/update_checker.h"
@@ -88,10 +94,7 @@ Widget::Widget(
 , _back(this, object_ptr<Ui::IconButton>(this, st::introBackButton))
 , _settings(
 	this,
-	object_ptr<Ui::RoundButton>(
-		this,
-		tr::lng_menu_settings(),
-		st::defaultBoxButton))
+	object_ptr<Ui::IconButton>(this, st::introSettingsButton))
 , _next(
 	this,
 	object_ptr<Ui::RoundButton>(this, nullptr, *_nextStyle))
@@ -100,7 +103,7 @@ Widget::Widget(
 		this,
 		account,
 		rpl::single(true))) {
-	_settings->entity()->setTextTransform(Ui::RoundButtonTextTransform::ToUpper);
+	_settings->entity()->setAccessibleName(tr::lng_menu_settings(tr::now));
 	controller->setDefaultFloatPlayerDelegate(floatPlayerDelegate());
 
 	getData()->country = ComputeNewAccountCountry();
@@ -179,7 +182,7 @@ Widget::Widget(
 		}, lifetime());
 	}
 
-	_footer->setText(QString("AyuGram Desktop v%1").arg(currentVersionText()));
+	_footer->setText(QString("Telegram Desktop v%1").arg(currentVersionText()));
 }
 
 rpl::producer<> Widget::showSettingsRequested() const {
@@ -917,6 +920,88 @@ Widget::~Widget() {
 	for (auto step : base::take(_stepHistory)) {
 		delete step;
 	}
+}
+
+void ShowConfigurationsBox(not_null<Ui::GenericBox*> box) {
+	box->setTitle(rpl::single(u"Configurations"_q));
+
+	const auto &settings = AyuSettings::getInstance();
+	const auto group = std::make_shared<Ui::RadiobuttonGroup>(
+		settings.useCustomApi() ? 1 : 0);
+
+	const auto container = box->verticalLayout();
+	container->add(
+		object_ptr<Ui::Radiobutton>(
+			container,
+			group,
+			0,
+			u"Default"_q,
+			st::defaultBoxCheckbox),
+		st::boxRowPadding);
+	container->add(
+		object_ptr<Ui::Radiobutton>(
+			container,
+			group,
+			1,
+			u"Custom"_q,
+			st::defaultBoxCheckbox),
+		st::boxRowPadding + QMargins(0, st::boxOptionListSkip, 0, 0));
+
+	const auto customWrap = container->add(
+		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+			container,
+			object_ptr<Ui::VerticalLayout>(container)));
+	const auto customLayout = customWrap->entity();
+
+	const auto apiIdField = customLayout->add(
+		object_ptr<Ui::InputField>(
+			customLayout,
+			st::defaultInputField,
+			rpl::single(u"API ID"_q),
+			settings.customApiId() > 0
+				? QString::number(settings.customApiId())
+				: QString()),
+		st::boxRowPadding + QMargins(0, st::boxOptionListSkip, 0, 0));
+	const auto apiHashField = customLayout->add(
+		object_ptr<Ui::InputField>(
+			customLayout,
+			st::defaultInputField,
+			rpl::single(u"API Hash"_q),
+			settings.customApiHash()),
+		st::boxRowPadding + QMargins(0, st::boxOptionListSkip, 0, 0));
+
+	customWrap->toggle(settings.useCustomApi(), anim::type::instant);
+	group->setChangedCallback([=](int value) {
+		customWrap->toggle(value == 1, anim::type::normal);
+		if (value == 1) {
+			apiIdField->setFocusFast();
+		}
+	});
+
+	box->addButton(rpl::single(u"Configure"_q), [=] {
+		auto &s = AyuSettings::getInstance();
+		if (group->current() == 0) {
+			s.setUseCustomApi(false);
+			box->closeBox();
+			return;
+		}
+		auto ok = false;
+		const auto apiId = apiIdField->getLastText().trimmed().toInt(&ok);
+		if (!ok || apiId <= 0) {
+			apiIdField->showError();
+			return;
+		}
+		const auto apiHash = apiHashField->getLastText().trimmed();
+		if (apiHash.isEmpty()) {
+			apiHashField->showError();
+			return;
+		}
+		s.setCustomApiId(apiId);
+		s.setCustomApiHash(apiHash);
+		s.setUseCustomApi(true);
+		box->closeBox();
+	});
+	box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 }
 
 } // namespace Intro
