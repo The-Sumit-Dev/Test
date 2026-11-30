@@ -127,7 +127,7 @@ void BuildCategories(SectionBuilder &builder) {
 	});
 	builder.addSectionButton({
 		.title = tr::lng_settings_shortcuts(),
-		.targetSection = Shortcuts::Id(),
+		.targetSection = ShortcutsId(),
 		.icon = { &st::menuIconShortcut },
 	});
 
