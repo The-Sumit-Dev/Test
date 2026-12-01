@@ -2270,6 +2270,8 @@ PRIVATE
     window/window_adaptive.h
     window/window_chat_preview.cpp
     window/window_chat_preview.h
+    window/window_account_switch_process.cpp
+    window/window_account_switch_process.h
     window/window_chat_switch_process.cpp
     window/window_chat_switch_process.h
     window/window_connecting_widget.cpp

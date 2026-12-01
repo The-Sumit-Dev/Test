@@ -116,6 +116,7 @@ class SectionWidget;
 class Controller;
 class FiltersMenu;
 class ChatPreviewManager;
+class AccountSwitchProcess;
 class ChatSwitchProcess;
 
 struct PeerByLinkInfo;
@@ -888,6 +889,7 @@ private:
 	std::deque<std::shared_ptr<Ui::ChatTheme>> _lastUsedCustomChatThemes;
 	rpl::variable<PeerThemeOverride> _peerThemeOverride;
 
+	std::unique_ptr<AccountSwitchProcess> _accountSwitchProcess;
 	std::unique_ptr<ChatSwitchProcess> _chatSwitchProcess;
 
 	DocumentId _pendingOpenDocumentId = 0;

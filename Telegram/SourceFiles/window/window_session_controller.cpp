@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/add_contact_box.h"
 #include "boxes/delete_messages_box.h"
 #include "boxes/star_gift_auction_box.h"
+#include "window/window_account_switch_process.h"
 #include "window/window_chat_preview.h"
 #include "window/window_chat_switch_process.h"
 #include "window/window_controller.h"
@@ -1988,6 +1989,37 @@ void SessionController::setupShortcuts() {
 		using C = Command;
 
 		const auto app = &Core::App();
+		request->check(C::SwitchAccount) && request->handle([=] {
+			if (_accountSwitchProcess) {
+				_accountSwitchProcess->stepNext();
+				return true;
+			}
+			_accountSwitchProcess = std::make_unique<AccountSwitchProcess>(
+				widget()->bodyWidget(),
+				&session().account());
+			const auto close = [this, raw = _accountSwitchProcess.get()] {
+				if (_accountSwitchProcess.get() == raw) {
+					base::take(_accountSwitchProcess);
+				}
+			};
+			_accountSwitchProcess->chosen(
+			) | rpl::on_next([=](not_null<Main::Account*> account) {
+				close();
+				if (account == &session().account()) {
+					return;
+				}
+				if (const auto window = app->separateWindowFor(account)) {
+					window->activate();
+				} else {
+					app->domain().maybeActivate(account);
+				}
+			}, _accountSwitchProcess->lifetime());
+
+			_accountSwitchProcess->closeRequests(
+			) | rpl::on_next(close, _accountSwitchProcess->lifetime());
+			return true;
+		});
+
 		const auto accountsCount = int(app->domain().accounts().size());
 		auto &&accounts = ranges::views::zip(
 			kShowAccount,
