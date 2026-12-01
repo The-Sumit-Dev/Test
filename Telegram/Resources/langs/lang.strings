@@ -9012,7 +9012,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_FiltersClearPopupAltActionText" = "Clear unknown";
 "ayu_AppIconHeader" = "App Icon";
 "ayu_IconDefault" = "Default";
-"ayu_IconAlternative" = "AyuGram Alt";
+"ayu_IconAlternative" = "Alt";
 "ayu_IconDiscord" = "Discord";
 "ayu_IconSpotify" = "Spotify";
 "ayu_IconExtera" = "extera";
@@ -9098,9 +9098,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SuggestGhostModeStoryText" = "Do you want to enable **Ghost Mode** before viewing the story?";
 "ayu_SuggestGhostModeStoryActionTextYes" = "Yes";
 "ayu_SuggestGhostModeStoryActionTextNo" = "No";
-"ayu_FirstLaunchAlert" = "AyuGram is **free** software and should only be obtained from our **official sources**. You assume **full responsibility** for using this application with your account.";
+"ayu_FirstLaunchAlert" = "Telegram Desktop is **free** software and should only be obtained from **official sources**. You assume **full responsibility** for using this application with your account.";
 "ayu_LocalPremiumAlert" = "With local Telegram Premium, you won't get increased limits or be able to send animated emojis. Other users won't see your premium emoji and quote color.";
-"ayu_ExteraChatsAlert" = "Don't ask questions related to **AyuGram** in **exteraGram** chats. If you need help, ask in the official **AyuGram** chat.";
+"ayu_ExteraChatsAlert" = "If you need help, please check the official Telegram Desktop documentation.";
 "ayu_HideNextViewsDescriptionAyu" = "Hide my views forever, until Ghost Mode is disabled.";
 "ayu_EnableGhostModeStories" = "Enable Ghost Mode";
 "ayu_GhostModeIsActive" = "Ghost Mode is Active";
@@ -9176,12 +9176,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SessionTerminated" = "Session **{item}** was terminated. You may still browse cached messages.";
 "ayu_InvalidConnectionLayerNote" = "You should re-login due to an error during the update.";
 "ayu_LocalPremiumNotice" = "You're using **local** Telegram Premium.\nIt **won't** give you any benefits.\n**Enjoy the star near your nickname!**";
-"ayu_DeveloperPopup" = "**{item}** is a member of the **exteraGram** development team.";
-"ayu_SupporterPopup" = "**{item}** supported the development of **exteraGram** or **AyuGram** and received an unique badge.";
-"ayu_OfficialResourcePopup" = "**{item}** is the official resource of **exteraGram** or **AyuGram**.";
+"ayu_DeveloperPopup" = "**{item}** is a member of the development team.";
+"ayu_SupporterPopup" = "**{item}** supported the development and received a unique badge.";
+"ayu_OfficialResourcePopup" = "**{item}** is an official resource.";
 "ayu_MutualContactInfo" = "This contact is mutual.";
 "ayu_SessionInfoOfficialApp" = "Official app";
-"ayu_SettingsWatermark" = "AyuGram is developed and maintained by Radolyn Labs.";
+"ayu_SettingsWatermark" = "Telegram Desktop";
 "ayu_SettingsDescription" = "Telegram Desktop fork focused on customization and ToS-breaking features.";
 "ayu_ConfirmationSticker" = "Do you want to send this sticker?";
 "ayu_ConfirmationGIF" = "Do you want to send this GIF?";

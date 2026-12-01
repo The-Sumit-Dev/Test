@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_intro.h"
 
 // AyuGram includes
+#include "ayu/ayu_settings.h"
 #include "main/main_domain.h"
 
 
