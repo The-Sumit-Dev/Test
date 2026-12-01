@@ -743,6 +743,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_shortcuts_chat_self" = "Saved Messages";
 "lng_shortcuts_chat_pinned_n" = "Pinned chat #{index}";
 "lng_shortcuts_show_account_n" = "Account #{index}";
+"lng_shortcuts_switch_account" = "Switch account";
 "lng_shortcuts_show_all_chats" = "All Chats folder";
 "lng_shortcuts_show_folder_n" = "Folder #{index}";
 "lng_shortcuts_show_folder_last" = "Last folder";

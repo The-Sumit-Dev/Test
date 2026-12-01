@@ -112,6 +112,7 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"account4"_q                      , Command::ShowAccount4 },
 	{ u"account5"_q                      , Command::ShowAccount5 },
 	{ u"account6"_q                      , Command::ShowAccount6 },
+	{ u"switch_account"_q                , Command::SwitchAccount },
 
 	{ u"folder1"_q                       , Command::ShowFolder1 },
 	{ u"folder2"_q                       , Command::ShowFolder2 },
@@ -484,6 +485,7 @@ void Manager::fillDefaults() {
 	set(u"ctrl+q"_q                  , Command::Quit);
 	set(u"ctrl+shift+t"_q            , Command::ReopenClosedWindow);
 	set(u"ctrl+shift+w"_q            , Command::CloseOtherWindows);
+	set(u"ctrl+shift+m"_q            , Command::SwitchAccount);
 
 	set(u"media play"_q              , Command::MediaPlay);
 	set(u"media pause"_q             , Command::MediaPause);

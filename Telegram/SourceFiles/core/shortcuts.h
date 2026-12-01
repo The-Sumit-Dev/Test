@@ -49,6 +49,7 @@ enum class Command {
 	ShowAccount4,
 	ShowAccount5,
 	ShowAccount6,
+	SwitchAccount,
 
 	ShowAllChats,
 	ShowFolder1,

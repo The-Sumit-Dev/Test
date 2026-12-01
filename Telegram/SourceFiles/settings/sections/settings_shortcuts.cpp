@@ -82,6 +82,7 @@ struct Labeled {
 		{ C::ChatPinned7, pinned(7) },
 		{ C::ChatPinned8, pinned(8) },
 		separator,
+		{ C::SwitchAccount, tr::lng_shortcuts_switch_account() },
 		{ C::ShowAccount1, account(1) },
 		{ C::ShowAccount2, account(2) },
 		{ C::ShowAccount3, account(3) },

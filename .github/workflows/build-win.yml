@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - telegram-rebranded
+      - telegram-rebranded-v2
   workflow_dispatch:
     inputs:
       api_id:
@@ -46,15 +47,19 @@ jobs:
       - name: Configure Windows pagefile for linker
         shell: pwsh
         run: |
-          $cs = Get-CimInstance Win32_ComputerSystem
-          if ($cs.AutomaticManagedPagefile) {
-            Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $false }
-          }
-          $pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\pagefile.sys'" -ErrorAction SilentlyContinue
-          if ($pf) {
-            Set-CimInstance -InputObject $pf -Property @{ InitialSize = 16384; MaximumSize = 32768 }
-          } else {
-            New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = "C:\pagefile.sys"; InitialSize = 16384; MaximumSize = 32768 } | Out-Null
+          try {
+            $cs = Get-CimInstance Win32_ComputerSystem
+            if ($cs.AutomaticManagedPagefile) {
+              Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $false }
+            }
+            $pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\pagefile.sys'" -ErrorAction SilentlyContinue
+            if ($pf) {
+              Set-CimInstance -InputObject $pf -Property @{ InitialSize = [uint32]16384; MaximumSize = [uint32]32768 }
+            } else {
+              New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = "C:\pagefile.sys"; InitialSize = [uint32]16384; MaximumSize = [uint32]32768 } | Out-Null
+            }
+          } catch {
+            Write-Warning "Pagefile configuration skipped: $_"
           }
           Get-CimInstance Win32_PageFileUsage | Format-Table Name, AllocatedBaseSize, CurrentUsage, PeakUsage -AutoSize
 
@@ -137,6 +142,7 @@ jobs:
           key: ${{ runner.OS }}-x64-ayu-libs-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Setup sccache
+        id: setup-sccache
         uses: mozilla-actions/sccache-action@v0.0.9
 
       - name: Restore sccache cache
@@ -172,17 +178,18 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b %errorlevel%
 
-          cmake --build ..\out --config Release -j %NUMBER_OF_PROCESSORS%
+          cmake --build ..\out --config Release -j 3
           if errorlevel 1 exit /b %errorlevel%
 
       - name: Show sccache stats
-        if: always()
+        if: ${{ !cancelled() && steps.setup-sccache.outcome == 'success' }}
+        continue-on-error: true
         env:
           SCCACHE_DIR: ${{ runner.temp }}\sccache
         run: sccache --show-stats
 
       - name: Save sccache cache
-        if: always() && steps.cache-sccache.outputs.cache-hit != 'true'
+        if: ${{ !cancelled() && steps.setup-sccache.outcome == 'success' && steps.cache-sccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}\sccache
