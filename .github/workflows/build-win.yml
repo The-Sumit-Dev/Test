@@ -43,6 +43,21 @@ jobs:
           Write-Host ('{0:N1} GB -> {1:N1} GB free' -f $before, ((Get-PSDrive C).Free / 1GB))
           exit 0
 
+      - name: Configure Windows pagefile for linker
+        shell: pwsh
+        run: |
+          $cs = Get-CimInstance Win32_ComputerSystem
+          if ($cs.AutomaticManagedPagefile) {
+            Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $false }
+          }
+          $pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\pagefile.sys'" -ErrorAction SilentlyContinue
+          if ($pf) {
+            Set-CimInstance -InputObject $pf -Property @{ InitialSize = 16384; MaximumSize = 32768 }
+          } else {
+            New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = "C:\pagefile.sys"; InitialSize = 16384; MaximumSize = 32768 } | Out-Null
+          }
+          Get-CimInstance Win32_PageFileUsage | Format-Table Name, AllocatedBaseSize, CurrentUsage, PeakUsage -AutoSize
+
       - name: Prepare directories
         run: |
           mkdir %userprofile%\TBuild\Libraries
@@ -125,7 +140,8 @@ jobs:
         uses: mozilla-actions/sccache-action@v0.0.9
 
       - name: Restore sccache cache
-        uses: actions/cache@v4
+        id: cache-sccache
+        uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}\sccache
           key: ${{ runner.OS }}-x64-sccache-${{ github.sha }}
@@ -149,13 +165,28 @@ jobs:
           -D CMAKE_CONFIGURATION_TYPES=Release ^
           -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+          -D "CMAKE_EXE_LINKER_FLAGS=/OPT:NOICF" ^
           -D CMAKE_C_COMPILER_LAUNCHER=sccache ^
           -D CMAKE_CXX_COMPILER_LAUNCHER=sccache ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if errorlevel 1 exit /b %errorlevel%
 
-          cmake --build ..\out --config Release -j 4
-          sccache --show-stats
+          cmake --build ..\out --config Release -j %NUMBER_OF_PROCESSORS%
+          if errorlevel 1 exit /b %errorlevel%
+
+      - name: Show sccache stats
+        if: always()
+        env:
+          SCCACHE_DIR: ${{ runner.temp }}\sccache
+        run: sccache --show-stats
+
+      - name: Save sccache cache
+        if: always() && steps.cache-sccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: ${{ runner.OS }}-x64-sccache-${{ github.sha }}-${{ github.run_id }}
 
       - name: Package EXE
         shell: pwsh
@@ -171,6 +202,7 @@ jobs:
           $pkgDir = "$env:GITHUB_WORKSPACE\artifact"
           New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
           Copy-Item "$outDir\Telegram.exe" "$pkgDir\"
+          Get-ChildItem "$outDir\*.dll" -ErrorAction SilentlyContinue | Copy-Item -Destination "$pkgDir\"
           if (Test-Path "$outDir\modules") {
             Copy-Item "$outDir\modules" "$pkgDir\modules" -Recurse
           }
