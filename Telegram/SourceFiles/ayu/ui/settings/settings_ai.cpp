@@ -77,7 +77,7 @@ void ShowCustomModelBox(
 			AyuSettings::getInstance().setAiModel(provider, model);
 			box->closeBox();
 		};
-		QObject::connect(field, &Ui::InputField::submitted, save);
+		field->submits() | rpl::on_next(save, field->lifetime());
 		box->addButton(tr::lng_settings_save(), save);
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 		box->setFocusCallback([=] {
@@ -238,7 +238,7 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 					rpl::single(u"Check & Save"_q),
 					st::defaultActiveButton),
 				st::settingsCheckboxPadding
-					+ QMargins(0, st::settingsSmallSkip, 0, 0));
+					+ QMargins(0, st::settingsCheckboxesSkip, 0, 0));
 
 			layout->add(
 				object_ptr<Ui::FlatLabel>(
@@ -246,7 +246,7 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 					state->status.value(),
 					st::boxDividerLabel),
 				st::settingsCheckboxPadding
-					+ QMargins(0, st::settingsSmallSkip, 0, 0));
+					+ QMargins(0, st::settingsCheckboxesSkip, 0, 0));
 
 			const auto weakLayout = QPointer<Ui::VerticalLayout>(layout);
 			const auto weakEndpointWrap = QPointer<Ui::SlideWrap<Ui::VerticalLayout>>(endpointWrap);
@@ -361,14 +361,12 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 			};
 
 			verifyButton->setClickedCallback(runCheckAndSave);
-			QObject::connect(
-				keyInput,
-				&Ui::InputField::submitted,
-				runCheckAndSave);
-			QObject::connect(
-				endpointInput,
-				&Ui::InputField::submitted,
-				runCheckAndSave);
+			keyInput->submits() | rpl::on_next(
+				runCheckAndSave,
+				keyInput->lifetime());
+			endpointInput->submits() | rpl::on_next(
+				runCheckAndSave,
+				endpointInput->lifetime());
 
 			return {
 				.widget = std::move(container),
