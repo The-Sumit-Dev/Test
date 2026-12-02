@@ -573,7 +573,7 @@ void AyuSettings::setSemiTransparentDeletedMessages(bool val) {
 	save();
 }
 
-void AyuSettings::setDisableAds(bool val) {
+void AyuSettings::setDisableAds([[maybe_unused]] bool val) {
 	if (_disableAds.current()) return;
 	_disableAds = true;
 	save();
@@ -674,7 +674,7 @@ void AyuSettings::setDisableNotificationsDelay(bool val) {
 	save();
 }
 
-void AyuSettings::setLocalPremium(bool val) {
+void AyuSettings::setLocalPremium([[maybe_unused]] bool val) {
 	if (_localPremium.current()) return;
 	_localPremium = true;
 	save();

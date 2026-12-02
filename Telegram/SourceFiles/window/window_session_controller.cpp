@@ -2032,13 +2032,13 @@ void SessionController::setupShortcuts() {
 						found = true;
 					}
 				}
-				if (!found && domain.accounts().size() >= domain.maxAccounts()) {
+				if (!found && int(domain.accounts().size()) >= domain.maxAccounts()) {
 					show(Box(AccountsLimitBox, &session()));
 				} else {
-					window().preventOrInvoke([=] {
+					window().preventOrInvoke(crl::guard(this, [=] {
 						Core::App().setActivePrimaryWindow(&window());
 						session().domain().addActivated(environment);
-					});
+					}));
 				}
 			}, _accountSwitchProcess->lifetime());
 

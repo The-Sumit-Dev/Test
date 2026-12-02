@@ -317,7 +317,7 @@ void Transcribes::summarize(not_null<HistoryItem*> item) {
 			}
 		});
 	if (aiRequestId) {
-		_summaries[id].requestId = aiRequestId;
+		_summaries[id].requestId = static_cast<mtpRequestId>(aiRequestId);
 	} else {
 		_summaries[id].loading = false;
 	}

@@ -1797,11 +1797,7 @@ void ComposeAiContent::updatePinnedTabs(anim::type animated) {
 void ComposeAiContent::cancelRequest() {
 	++_requestToken;
 	if (_requestId) {
-		if (_richSource) {
-			_session->api().request(_requestId).cancel();
-		} else {
-			_session->api().composeWithAi().cancel(_requestId);
-		}
+		_session->api().composeWithAi().cancel(_requestId);
 		_requestId = 0;
 	}
 }
