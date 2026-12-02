@@ -30,6 +30,8 @@ enum class WireProtocol {
 	GeminiGenerateContent,
 };
 
+constexpr auto kMaxRecommendedModels = 8;
+
 struct ProviderMeta {
 	AiProvider provider = AiProvider::None;
 	WireProtocol protocol = WireProtocol::None;
@@ -39,7 +41,7 @@ struct ProviderMeta {
 	const char *keyPlaceholder = "";
 	bool requiresApiKey = true;
 	bool customEndpoint = false;
-	std::initializer_list<const char*> recommendedModels = {};
+	std::array<const char*, kMaxRecommendedModels> recommendedModels = {};
 };
 
 constexpr auto kProviderTable = std::array{
@@ -768,7 +770,9 @@ std::vector<QString> ProviderRecommendedModels(AiProvider provider) {
 	std::vector<QString> result;
 	result.reserve(meta.recommendedModels.size());
 	for (const auto *m : meta.recommendedModels) {
-		result.push_back(QString::fromLatin1(m));
+		if (m && *m) {
+			result.push_back(QString::fromLatin1(m));
+		}
 	}
 	return result;
 }
