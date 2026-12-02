@@ -2779,7 +2779,9 @@ void Updates::feedUpdate(const MTPUpdate &update) {
 	case mtpc_updateUserEmojiStatus: {
 		const auto &d = update.c_updateUserEmojiStatus();
 		if (const auto user = session().data().userLoaded(d.vuser_id())) {
-			user->setEmojiStatus(d.vemoji_status());
+			session().data().emojiStatuses().applyFromServer(
+				user,
+				&d.vemoji_status());
 		}
 	} break;
 

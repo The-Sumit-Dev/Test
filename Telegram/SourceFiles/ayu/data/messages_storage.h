@@ -8,6 +8,10 @@
 
 #include "ayu/data/entities.h"
 
+namespace Main {
+class Session;
+} // namespace Main
+
 namespace AyuMessages {
 
 void addEditedMessage(not_null<HistoryItem *> item);
@@ -19,5 +23,6 @@ std::vector<AyuMessageBase> getDeletedMessages(not_null<PeerData*> peer, ID topi
 bool hasDeletedMessages(not_null<PeerData*> peer, ID topicId);
 void removeDeletedMessage(not_null<HistoryItem*> item);
 void clearDeletedMessages(not_null<PeerData*> peer, ID topicId);
+void clearAllMessagesData(not_null<Main::Session*> session);
 
 }

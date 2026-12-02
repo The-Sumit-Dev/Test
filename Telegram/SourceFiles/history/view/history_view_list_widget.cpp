@@ -690,6 +690,12 @@ ListWidget::ListWidget(
 		update();
 	}, lifetime());
 
+	_session->changes().peerUpdates(
+		Data::PeerUpdate::Flag::EmojiStatus
+	) | rpl::on_next([=] {
+		update();
+	}, lifetime());
+
 	_session->data().itemRemoved(
 	) | rpl::on_next([=](not_null<const HistoryItem*> item) {
 		itemRemoved(item);

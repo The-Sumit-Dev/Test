@@ -1149,7 +1149,7 @@ private:
 	QByteArray _videoPipGeometry;
 	rpl::variable<std::vector<int>> _dictionariesEnabled;
 	rpl::variable<bool> _autoDownloadDictionaries = true;
-	rpl::variable<bool> _mainMenuAccountsShown = true;
+	rpl::variable<bool> _mainMenuAccountsShown = false;
 	mutable std::vector<RecentEmojiPreload> _recentEmojiPreload;
 	mutable std::vector<RecentEmoji> _recentEmoji;
 	base::flat_set<QString> _recentEmojiSkip;

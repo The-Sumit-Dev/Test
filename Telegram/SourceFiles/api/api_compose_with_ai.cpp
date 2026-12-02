@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
+#include "ayu/ayu_settings.h"
+#include "ayu/features/ai/ollama_ai.h"
 #include "base/options.h"
 #include "core/shortcuts.h"
 #include "data/data_ai_compose_tones.h"
@@ -17,6 +19,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/layers/show.h"
 #include "ui/widgets/fields/input_field.h"
+
+#include <QtCore/QStringList>
 
 namespace Api {
 namespace {
@@ -36,11 +40,77 @@ base::options::option<QString> OptionAiApplyToneSlug({
 		EntitiesToMTP(session, text.entities, ConvertOption::SkipLocal));
 }
 
+[[nodiscard]] QString ResolveToneDescription(
+		not_null<Main::Session*> session,
+		const ComposeWithAi::ToneRef &tone) {
+	if (!tone.customPrompt.trimmed().isEmpty()) {
+		return tone.customPrompt.trimmed();
+	}
+	if (!tone.defaultTone.isEmpty()) {
+		for (const auto &preset : session->data().aiComposeTones().list()) {
+			if (preset.defaultType == tone.defaultTone
+				|| preset.slug == tone.defaultTone) {
+				if (!preset.prompt.isEmpty()) {
+					return preset.prompt;
+				}
+				if (!preset.title.isEmpty()) {
+					return preset.title;
+				}
+			}
+		}
+		return tone.defaultTone;
+	}
+	return QString();
+}
+
+[[nodiscard]] QString BuildSystemPrompt(
+		not_null<Main::Session*> session,
+		const ComposeWithAi::Request &req) {
+	auto parts = QStringList{
+		u"You are an expert writing assistant for chat messages."_q,
+	};
+	if (!req.translateToLang.trimmed().isEmpty()) {
+		parts.push_back(
+			u"Translate the message accurately and naturally into language code/name '%1'."_q
+				.arg(req.translateToLang.trimmed()));
+	}
+	if (req.proofread) {
+		parts.push_back(
+			u"Fix all grammar, spelling, punctuation, and clarity issues while preserving the original meaning and intent."_q);
+	}
+	if (req.tone) {
+		const auto desc = ResolveToneDescription(session, *req.tone);
+		if (!desc.isEmpty()) {
+			parts.push_back(
+				u"Apply this style/instruction: %1."_q.arg(desc));
+		}
+	}
+	if (req.emojify) {
+		parts.push_back(
+			u"Add a few relevant, natural emojis where appropriate."_q);
+	}
+	if (parts.size() == 1) {
+		parts.push_back(Ayu::Ai::BuildPolishPrompt());
+	}
+	parts.push_back(
+		u"Return ONLY the final rewritten message text with no surrounding quotes, no explanations, and no markdown code fences."_q);
+	return parts.join(u" "_q);
+}
+
 } // namespace
 
 ComposeWithAi::ComposeWithAi(not_null<ApiWrap*> api)
 : _session(&api->session())
 , _api(&api->instance()) {
+}
+
+ComposeWithAi::~ComposeWithAi() {
+	*_alive = false;
+	for (const auto &[id, ollamaId] : _ollamaRequests) {
+		Q_UNUSED(id);
+		Ayu::Ai::OllamaClient::instance().cancel(ollamaId);
+	}
+	_ollamaRequests.clear();
 }
 
 MTPInputAiComposeTone ComposeWithAi::SerializeTone(
@@ -62,48 +132,49 @@ mtpRequestId ComposeWithAi::request(
 		Request request,
 		Fn<void(Result &&)> done,
 		Fn<void(const MTP::Error &)> fail) {
-	using Flag = MTPmessages_composeMessageWithAI::Flag;
-	auto flags = MTPmessages_composeMessageWithAI::Flags(0);
-	if (request.proofread) {
-		flags |= Flag::f_proofread;
+	const auto systemPrompt = BuildSystemPrompt(_session, request);
+	const auto id = (_nextRequestId == 0) ? 1 : _nextRequestId++;
+	if (_nextRequestId == 0) {
+		_nextRequestId = 1;
 	}
-	if (!request.translateToLang.isEmpty()) {
-		flags |= Flag::f_translate_to_lang;
+	const auto alive = _alive;
+
+	const auto aiRequestId = Ayu::Ai::Client::instance().requestFromSettings(
+		systemPrompt,
+		request.text.text,
+		[=, done = std::move(done)](const QString &reply) mutable {
+			if (!*alive) {
+				return;
+			}
+			_ollamaRequests.erase(id);
+			if (done) {
+				done(Result{
+					.resultText = TextWithEntities{ .text = reply },
+				});
+			}
+		},
+		[=, fail = std::move(fail)](const QString &error) mutable {
+			if (!*alive) {
+				return;
+			}
+			_ollamaRequests.erase(id);
+			if (fail) {
+				fail(MTP::Error::Local(u"EXTERNAL_AI_ERROR"_q, error));
+			}
+		});
+	if (!aiRequestId) {
+		return 0;
 	}
-	if (request.tone) {
-		flags |= Flag::f_tone;
-	}
-	if (request.emojify) {
-		flags |= Flag::f_emojify;
-	}
-	const auto session = _session;
-	return _api.request(MTPmessages_ComposeMessageWithAI(
-		MTP_flags(flags),
-		Serialize(session, request.text),
-		request.translateToLang.isEmpty()
-			? MTPstring()
-			: MTP_string(request.translateToLang),
-		SerializeTone(request.tone)
-	)).done([=, done = std::move(done)](
-			const MTPmessages_ComposedMessageWithAI &result) mutable {
-		const auto &data = result.data();
-		auto parsed = Result{
-			.resultText = ParseTextWithEntities(session, data.vresult_text()),
-		};
-		if (const auto diff = data.vdiff_text()) {
-			parsed.diffText = ParseDiff(session, *diff);
-		}
-		done(std::move(parsed));
-	}).fail([=, fail = std::move(fail)](const MTP::Error &error) mutable {
-		if (fail) {
-			fail(error);
-		}
-	}).send();
+	_ollamaRequests.emplace(id, aiRequestId);
+	return id;
 }
 
 void ComposeWithAi::cancel(mtpRequestId requestId) {
-	if (requestId) {
-		_api.request(requestId).cancel();
+	if (!requestId) {
+		return;
+	}
+	if (const auto aiId = _ollamaRequests.take(requestId)) {
+		Ayu::Ai::Client::instance().cancel(*aiId);
 	}
 }
 
@@ -212,10 +283,6 @@ void TriggerAiApplyInPlace(
 		TextWithEntities fullFieldText,
 		Fn<void(TextWithTags textWithTags, int cursor)> applyToField) {
 	const auto slug = AiApplyBoundSlug();
-	if (slug.isEmpty()) {
-		show->showToast(tr::lng_ai_compose_apply_unbound(tr::now));
-		return;
-	}
 	const auto cursor = field->textCursor();
 	const auto hasSelection = cursor.hasSelection();
 	const auto selectionStart = cursor.selectionStart();
@@ -233,83 +300,101 @@ void TriggerAiApplyInPlace(
 	} else {
 		text = std::move(fullFieldText);
 	}
-	if (text.text.isEmpty()) {
+	if (text.text.trimmed().isEmpty()) {
 		show->showToast(tr::lng_ai_compose_apply_empty(tr::now));
 		return;
 	}
+	if (AyuSettings::getInstance().hasAiConfigured()) {
+		show->showToast(u"Polishing message..."_q, 1500);
+	}
 	const auto fieldRaw = field.get();
-	ApplyAiInPlaceBySlug(
-		session,
-		std::move(text),
-		slug,
-		crl::guard(guard.get(), [=](TextWithEntities result) {
-			auto replacement = TextWithTags{
-				result.text,
-				TextUtilities::ConvertEntitiesToTextTags(result.entities),
-			};
-			auto full = TextWithTags();
-			auto restoreCursor = 0;
-			if (hasSelection) {
-				const auto fullLength = int(
-					fieldRaw->getTextWithTags().text.size());
-				const auto from = std::clamp(
-					selectionStart,
-					0,
-					fullLength);
-				const auto till = std::clamp(
-					selectionEnd,
-					from,
-					fullLength);
-				auto before = fieldRaw->getTextWithTagsPart(0, from);
-				auto after = fieldRaw->getTextWithTagsPart(till);
-				const auto shiftMiddle = int(before.text.size());
-				const auto shiftAfter = shiftMiddle
-					+ int(replacement.text.size());
-				full.text = before.text
-					+ replacement.text
-					+ after.text;
-				full.tags = std::move(before.tags);
-				full.tags.reserve(full.tags.size()
-					+ replacement.tags.size()
-					+ after.tags.size());
-				for (const auto &tag : replacement.tags) {
-					full.tags.push_back({
-						tag.offset + shiftMiddle,
-						tag.length,
-						tag.id,
-					});
-				}
-				for (const auto &tag : after.tags) {
-					full.tags.push_back({
-						tag.offset + shiftAfter,
-						tag.length,
-						tag.id,
-					});
-				}
-				restoreCursor = shiftAfter;
-			} else {
-				full = std::move(replacement);
-				restoreCursor = std::clamp(
-					savedCursorPosition,
-					0,
-					int(full.text.size()));
+	auto onDone = crl::guard(guard.get(), [=](TextWithEntities result) {
+		auto replacement = TextWithTags{
+			result.text,
+			TextUtilities::ConvertEntitiesToTextTags(result.entities),
+		};
+		auto full = TextWithTags();
+		auto restoreCursor = 0;
+		if (hasSelection) {
+			const auto fullLength = int(
+				fieldRaw->getTextWithTags().text.size());
+			const auto from = std::clamp(
+				selectionStart,
+				0,
+				fullLength);
+			const auto till = std::clamp(
+				selectionEnd,
+				from,
+				fullLength);
+			auto before = fieldRaw->getTextWithTagsPart(0, from);
+			auto after = fieldRaw->getTextWithTagsPart(till);
+			const auto shiftMiddle = int(before.text.size());
+			const auto shiftAfter = shiftMiddle
+				+ int(replacement.text.size());
+			full.text = before.text
+				+ replacement.text
+				+ after.text;
+			full.tags = std::move(before.tags);
+			full.tags.reserve(full.tags.size()
+				+ replacement.tags.size()
+				+ after.tags.size());
+			for (const auto &tag : replacement.tags) {
+				full.tags.push_back({
+					tag.offset + shiftMiddle,
+					tag.length,
+					tag.id,
+				});
 			}
-			applyToField(std::move(full), restoreCursor);
-		}),
-		crl::guard(guard.get(), [=](const MTP::Error &error) {
-			if (MTP::IgnoreError(error)) {
-				return;
+			for (const auto &tag : after.tags) {
+				full.tags.push_back({
+					tag.offset + shiftAfter,
+					tag.length,
+					tag.id,
+				});
 			}
-			const auto type = error.type();
-			if (type == u"AICOMPOSE_TONE_SLUG_INVALID"_q
-				|| type == u"AICOMPOSE_TONE_INVALID"_q
-				|| type == u"TONE_NOT_FOUND"_q) {
-				ClearAiApplyBoundSlug();
-				show->showToast(tr::lng_ai_compose_tone_invalid(tr::now));
-			} else {
-				show->showToast(type);
-			}
-		}));
+			restoreCursor = shiftAfter;
+		} else {
+			full = std::move(replacement);
+			restoreCursor = std::clamp(
+				savedCursorPosition,
+				0,
+				int(full.text.size()));
+		}
+		applyToField(std::move(full), restoreCursor);
+	});
+	auto onFail = crl::guard(guard.get(), [=](const MTP::Error &error) {
+		if (MTP::IgnoreError(error)) {
+			return;
+		}
+		const auto type = error.type();
+		const auto msg = error.description().isEmpty()
+			? type
+			: error.description();
+		if (type == u"AICOMPOSE_TONE_SLUG_INVALID"_q
+			|| type == u"AICOMPOSE_TONE_INVALID"_q
+			|| type == u"TONE_NOT_FOUND"_q) {
+			ClearAiApplyBoundSlug();
+		}
+		show->showToast(msg, 6000);
+	});
+	if (!slug.isEmpty()) {
+		ApplyAiInPlaceBySlug(
+			session,
+			std::move(text),
+			slug,
+			std::move(onDone),
+			std::move(onFail));
+	} else {
+		session->api().composeWithAi().request({
+			.text = std::move(text),
+			.tone = ComposeWithAi::ToneRef{
+				.customPrompt = Ayu::Ai::BuildPolishPrompt(),
+			},
+			.proofread = true,
+		}, [onDone = std::move(onDone)](ComposeWithAi::Result &&result) mutable {
+			onDone(std::move(result.resultText));
+		}, std::move(onFail));
+	}
 }
 
 } // namespace Api

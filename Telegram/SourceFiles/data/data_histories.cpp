@@ -177,6 +177,23 @@ void Histories::unloadAll() {
 	}
 }
 
+void Histories::clearAyuDeletedMessages() {
+	auto items = std::vector<not_null<HistoryItem*>>();
+	for (const auto &[peerId, history] : _map) {
+		for (const auto &block : history->blocks) {
+			for (const auto &view : block->messages) {
+				const auto item = view->data();
+				if (item->isDeleted()) {
+					items.push_back(item);
+				}
+			}
+		}
+	}
+	for (const auto item : items) {
+		item->destroy();
+	}
+}
+
 void Histories::clearAll() {
 	_map.clear();
 }

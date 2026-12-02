@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/sender.h"
 #include "spellcheck/spellcheck_types.h"
 
+#include <memory>
+
 class ApiWrap;
 
 namespace Main {
@@ -30,6 +32,7 @@ struct SummaryEntry {
 class Transcribes final {
 public:
 	explicit Transcribes(not_null<ApiWrap*> api);
+	~Transcribes();
 
 	struct Entry {
 		QString result;
@@ -75,6 +78,7 @@ private:
 	base::flat_map<uint64, FullMsgId> _ids;
 
 	base::flat_map<FullMsgId, SummaryEntry> _summaries;
+	std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 
 };
 

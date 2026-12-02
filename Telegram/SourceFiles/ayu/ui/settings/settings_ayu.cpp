@@ -661,23 +661,6 @@ void BuildSpyEssentials(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 	});
 }
 
-void BuildOther(SectionBuilder &builder, AyuSectionBuilder &ayu) {
-	builder.addSubsectionTitle(tr::ayu_MessageSavingOtherHeader());
-
-	ayu.addSettingToggle({
-		.id = u"ayu/localPremium"_q,
-		.title = tr::ayu_LocalPremium(),
-		.getter = &AyuSettings::localPremium,
-		.setter = &AyuSettings::setLocalPremium,
-	});
-	ayu.addSettingToggle({
-		.id = u"ayu/disableAds"_q,
-		.title = tr::ayu_DisableAds(),
-		.getter = &AyuSettings::disableAds,
-		.setter = &AyuSettings::setDisableAds,
-	});
-}
-
 const auto kMeta = BuildHelper({
 	.id = AyuGhost::Id(),
 	.parentId = AyuMain::Id(),
@@ -691,9 +674,6 @@ const auto kMeta = BuildHelper({
 
 	builder.addSkip();
 	BuildSpyEssentials(builder, ayu);
-
-	ayu.addSectionDivider();
-	BuildOther(builder, ayu);
 	builder.addSkip();
 });
 

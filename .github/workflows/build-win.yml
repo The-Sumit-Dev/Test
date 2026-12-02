@@ -1,5 +1,9 @@
 name: Build Telegram Desktop (Windows x64)
 
+permissions:
+  contents: read
+  actions: write
+
 on:
   push:
     branches:
@@ -79,7 +83,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 50
           submodules: recursive
           path: ${{ env.TBUILD }}\tdesktop
 
@@ -159,6 +163,95 @@ jobs:
           restore-keys: |
             ${{ runner.OS }}-x64-sccache-
 
+      - name: Restore Ninja build cache
+        id: cache-out
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.TBUILD }}\tdesktop\out
+          key: ${{ runner.OS }}-x64-ayu-out-${{ env.CACHE_KEY }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.OS }}-x64-ayu-out-${{ env.CACHE_KEY }}-
+
+      - name: Prepare incremental build cache
+        shell: python
+        run: |
+          import os, shutil, subprocess, time
+
+          repo = os.path.join(os.environ["TBUILD"], "tdesktop")
+          out_dir = os.path.join(repo, "out")
+          meta_file = os.path.join(out_dir, ".cached_meta")
+          expected_api = "${{ inputs.api_id || '2040' }}:${{ inputs.api_hash || 'b18441a1ff607e10a989891a5462e627' }}"
+
+          valid = False
+          prev_sha = ""
+          if os.path.isfile(os.path.join(out_dir, "build.ninja")) and os.path.isfile(meta_file):
+            with open(meta_file, "r", encoding="utf-8", errors="ignore") as f:
+              lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
+            if len(lines) >= 2 and lines[1] == expected_api:
+              prev_sha = lines[0]
+              chk = subprocess.run(["git", "-C", repo, "cat-file", "-e", prev_sha + "^{commit}"])
+              if chk.returncode == 0:
+                valid = True
+
+          if not valid:
+            print("No valid incremental out cache found; performing clean configure & build.")
+            if os.path.isdir(out_dir):
+              shutil.rmtree(out_dir, ignore_errors=True)
+            raise SystemExit(0)
+
+          diff = subprocess.check_output(
+            ["git", "-c", "core.quotePath=false", "-C", repo, "diff", "--name-status", prev_sha, "HEAD"],
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+          )
+          changed_files = []
+          has_deletions = False
+          for line in diff.splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2:
+              continue
+            status = parts[0]
+            if status.startswith("D") or status.startswith("R"):
+              has_deletions = True
+            changed_files.extend(parts[1:])
+
+          if has_deletions and "Telegram/CMakeLists.txt" not in changed_files:
+            changed_files.append("Telegram/CMakeLists.txt")
+
+          print(f"Incremental build from {prev_sha[:8]} -> HEAD ({len(changed_files)} changed path(s)):")
+          for p in changed_files[:50]:
+            print(f"  {p}")
+
+          max_out_mtime = time.time()
+          for root, dirs, files in os.walk(out_dir):
+            for name in files:
+              try:
+                st = os.stat(os.path.join(root, name))
+                if st.st_mtime > max_out_mtime:
+                  max_out_mtime = st.st_mtime
+              except OSError:
+                pass
+
+          touch_old = 1577836800.0  # 2020-01-01T00:00:00Z
+          touch_new = max_out_mtime + 15.0
+
+          for root, dirs, files in os.walk(repo):
+            dirs[:] = [d for d in dirs if d not in (".git", "out")]
+            for name in files:
+              try:
+                os.utime(os.path.join(root, name), (touch_old, touch_old))
+              except OSError:
+                pass
+
+          for rel in changed_files:
+            full = os.path.join(repo, rel.replace("/", os.sep))
+            if os.path.isfile(full):
+              try:
+                os.utime(full, (touch_new, touch_new))
+              except OSError:
+                pass
+
       - name: Free up disk space before build
         shell: bash
         run: find $LibrariesPath '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' ')' -type f ')' -o -empty ')' -delete
@@ -169,19 +262,23 @@ jobs:
           SCCACHE_CACHE_SIZE: 4G
         run: |
           cd %TBUILD%\tdesktop\Telegram
-          call configure.bat ^
-          -G "Ninja Multi-Config" ^
-          -D TDESKTOP_API_ID=${{ inputs.api_id || '2040' }} ^
-          -D TDESKTOP_API_HASH=${{ inputs.api_hash || 'b18441a1ff607e10a989891a5462e627' }} ^
-          -D CMAKE_CONFIGURATION_TYPES=Release ^
-          -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
-          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
-          -D "CMAKE_EXE_LINKER_FLAGS=/OPT:NOICF" ^
-          -D CMAKE_C_COMPILER_LAUNCHER=sccache ^
-          -D CMAKE_CXX_COMPILER_LAUNCHER=sccache ^
-          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
-          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
-          if errorlevel 1 exit /b %errorlevel%
+          if not exist ..\out\build.ninja (
+            call configure.bat ^
+            -G "Ninja Multi-Config" ^
+            -D TDESKTOP_API_ID=${{ inputs.api_id || '2040' }} ^
+            -D TDESKTOP_API_HASH=${{ inputs.api_hash || 'b18441a1ff607e10a989891a5462e627' }} ^
+            -D CMAKE_CONFIGURATION_TYPES=Release ^
+            -D CMAKE_COMPILE_WARNING_AS_ERROR=OFF ^
+            -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
+            -D "CMAKE_EXE_LINKER_FLAGS=/OPT:NOICF" ^
+            -D CMAKE_C_COMPILER_LAUNCHER=sccache ^
+            -D CMAKE_CXX_COMPILER_LAUNCHER=sccache ^
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+            if errorlevel 1 exit /b %errorlevel%
+          ) else (
+            echo Reusing restored Ninja build configuration in ..\out
+          )
 
           cmake --build ..\out --config Release -j 4
           if errorlevel 1 exit /b %errorlevel%
@@ -192,13 +289,6 @@ jobs:
         env:
           SCCACHE_DIR: ${{ runner.temp }}\sccache
         run: sccache --show-stats
-
-      - name: Save sccache cache
-        if: ${{ always() && steps.setup-sccache.outcome == 'success' && steps.cache-sccache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}\sccache
-          key: ${{ runner.OS }}-x64-sccache-${{ github.sha }}-${{ github.run_id }}
 
       - name: Package EXE
         shell: pwsh
@@ -230,3 +320,46 @@ jobs:
           name: Telegram-Desktop-Win64
           path: ${{ github.workspace }}\Telegram-Desktop-Win64.zip
           retention-days: 30
+
+      - name: Prepare Ninja and sccache caches for saving
+        if: ${{ success() }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $outDir = "$env:TBUILD\tdesktop\out"
+          $relDir = "$outDir\Release"
+          if (Test-Path $relDir) {
+            Remove-Item "$relDir\*.exe", "$relDir\*.exp", "$relDir\*.ilk", "$relDir\*.pdb" -Force -ErrorAction SilentlyContinue
+          }
+          $apiMeta = "${{ inputs.api_id || '2040' }}:${{ inputs.api_hash || 'b18441a1ff607e10a989891a5462e627' }}"
+          Set-Content -Path "$outDir\.cached_meta" -Value @("${{ github.sha }}", $apiMeta) -Encoding Ascii
+
+          try {
+            $caches = gh api "repos/${{ github.repository }}/actions/caches?per_page=100" | ConvertFrom-Json
+            foreach ($c in $caches.actions_caches) {
+              if ($c.key -like "Windows-x64-ayu-out-*" -or $c.key -like "Windows-x64-sccache-*") {
+                Write-Host "Pruning superseded cache: $($c.key)"
+                gh cache delete $c.id --repo "${{ github.repository }}" 2>$null
+              }
+            }
+          } catch {
+            Write-Warning "Cache prune skipped: $_"
+          }
+
+      - name: Save sccache cache
+        if: ${{ always() && steps.setup-sccache.outcome == 'success' && steps.cache-sccache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\sccache
+          key: ${{ runner.OS }}-x64-sccache-${{ github.sha }}-${{ github.run_id }}
+
+      - name: Save Ninja build cache
+        if: ${{ success() }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.TBUILD }}\tdesktop\out
+          key: ${{ runner.OS }}-x64-ayu-out-${{ env.CACHE_KEY }}-${{ github.sha }}-${{ github.run_id }}

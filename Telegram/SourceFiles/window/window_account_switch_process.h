@@ -14,6 +14,7 @@ class Account;
 } // namespace Main
 
 namespace Ui {
+class IconButton;
 class RpWidget;
 class ScrollArea;
 } // namespace Ui
@@ -28,6 +29,7 @@ public:
 	~AccountSwitchProcess();
 
 	[[nodiscard]] rpl::producer<not_null<Main::Account*>> chosen() const;
+	[[nodiscard]] rpl::producer<> addAccountRequests() const;
 	[[nodiscard]] rpl::producer<> closeRequests() const;
 
 	void stepNext();
@@ -48,8 +50,10 @@ private:
 
 	const std::unique_ptr<Ui::RpWidget> _widget;
 	const not_null<Ui::RpWidget*> _view;
+	Ui::IconButton *_closeButton = nullptr;
 	Ui::ScrollArea *_scroll = nullptr;
 	Ui::RpWidget *_rowsContainer = nullptr;
+	Ui::RpWidget *_addButton = nullptr;
 
 	QRect _shadowed;
 	QRect _outer;
@@ -60,6 +64,7 @@ private:
 	int _selected = -1;
 
 	rpl::event_stream<not_null<Main::Account*>> _chosen;
+	rpl::event_stream<> _addAccountRequests;
 	rpl::event_stream<> _closeRequests;
 
 	rpl::lifetime _lifetime;

@@ -279,7 +279,7 @@ enum class CardState {
 	return result;
 }
 
-[[nodiscard]] auto WithAddStyleTab(std::vector<Ui::LabeledEmojiTab> tabs)
+[[maybe_unused]] [[nodiscard]] auto WithAddStyleTab(std::vector<Ui::LabeledEmojiTab> tabs)
 -> std::vector<Ui::LabeledEmojiTab> {
 	tabs.push_back({
 		.id = u"_add_style"_q,
@@ -1848,7 +1848,7 @@ void ComposeAiContent::request() {
 		break;
 	}
 
-	if (_richSource || _promptSelected) {
+	if (_richSource) {
 		requestRich(std::move(request));
 		return;
 	}
@@ -1872,79 +1872,47 @@ void ComposeAiContent::request() {
 				weak->resetState(CardState::Waiting);
 				return;
 			}
-			weak->showError(error.type());
+			const auto msg = error.description().isEmpty()
+				? error.type()
+				: error.description();
+			weak->showError(msg);
 		});
 }
 
 void ComposeAiContent::requestRich(Api::ComposeWithAi::Request &&request) {
-	const auto source = promptRichSource();
-	const auto serialized = Iv::SerializeInputRichMessage(
-		_session,
-		*source,
-		Iv::SerializeInputRichMessageMode::Draft);
-	if (serialized.status != Iv::SerializeInputRichMessageStatus::Success
-		|| !serialized.value) {
+	const auto source = _richSource
+		? _richSource
+		: promptRichSource();
+	if (!source) {
 		showError({});
 		return;
 	}
-	using Flag = MTPmessages_composeRichMessageWithAI::Flag;
-	auto flags = MTPmessages_composeRichMessageWithAI::Flags(0)
-		| Flag::f_text;
-	if (request.proofread) {
-		flags |= Flag::f_proofread;
-	}
-	if (!request.translateToLang.isEmpty()) {
-		flags |= Flag::f_translate_to_lang;
-	}
-	if (request.tone) {
-		flags |= Flag::f_tone;
-	}
-	if (request.emojify) {
-		flags |= Flag::f_emojify;
-	}
+	request.text = Iv::FlattenRichPageToSimpleText(*source);
 	const auto token = ++_requestToken;
 	const auto weak = QPointer<ComposeAiContent>(this);
-	_requestId = _session->api().request(
-		MTPmessages_ComposeRichMessageWithAI(
-			MTP_flags(flags),
-			*serialized.value,
-			(request.translateToLang.isEmpty()
-				? MTPstring()
-				: MTP_string(request.translateToLang)),
-			Api::ComposeWithAi::SerializeTone(request.tone))
-	).done([=](const MTPmessages_ComposedRichMessageWithAI &result) {
-		if (!weak || weak->_requestToken != token) {
-			return;
-		}
-		weak->_requestId = 0;
-		const auto &message = result.data().vresult();
-		auto page = Iv::ParseRichPage(weak->_session, message);
-		if (!weak->_richSource) {
-			weak->applyResult({
-				.resultText = (page
-					? Iv::FlattenRichPageToSimpleText(*page)
-					: TextWithEntities()),
-			});
-			return;
-		}
-		auto display = (weak->_mode == ComposeAiMode::Fix)
-			? Iv::ParseRichPage(
-				weak->_session,
-				message,
-				Iv::RichParseMode::DisplayTextDiff)
-			: page;
-		weak->applyRichResult(std::move(page), std::move(display));
-	}).fail([=](const MTP::Error &error) {
-		if (!weak || weak->_requestToken != token) {
-			return;
-		}
-		weak->_requestId = 0;
-		if (MTP::IgnoreError(error)) {
-			weak->resetState(CardState::Waiting);
-			return;
-		}
-		weak->showError(error.type());
-	}).handleFloodErrors().send();
+	_requestId = _session->api().composeWithAi().request(
+		std::move(request),
+		[=](Api::ComposeWithAi::Result &&result) {
+			if (!weak || weak->_requestToken != token) {
+				return;
+			}
+			weak->_requestId = 0;
+			weak->applyResult(std::move(result));
+		},
+		[=](const MTP::Error &error) {
+			if (!weak || weak->_requestToken != token) {
+				return;
+			}
+			weak->_requestId = 0;
+			if (MTP::IgnoreError(error)) {
+				weak->resetState(CardState::Waiting);
+				return;
+			}
+			const auto msg = error.description().isEmpty()
+				? error.type()
+				: error.description();
+			weak->showError(msg);
+		});
 }
 
 void ComposeAiContent::setAuthorId(UserId authorId) {
@@ -2050,30 +2018,15 @@ void ComposeAiContent::showError(const QString &error) {
 	updateTitles();
 	notifyReadyChanged();
 	refreshLayout();
-	if (error == u"AICOMPOSE_FLOOD_PREMIUM"_q) {
-		const auto show = Main::MakeSessionShow(
-			_box->uiShow(),
-			_session);
-		Settings::ShowPremiumPromoToast(
-			show,
-			ChatHelpers::ResolveWindowDefault(),
-			tr::lng_ai_compose_flood_text(
-				tr::now,
-				lt_link,
-				tr::link(tr::lng_ai_compose_flood_link(tr::now, tr::bold)),
-				tr::rich),
-			u"ai_compose"_q);
-		if (_premiumFlood) {
-			_premiumFlood();
-		}
-		return;
-	} else if (error == u"INPUT_TEXT_TOO_LONG"_q) {
+	if (error == u"INPUT_TEXT_TOO_LONG"_q) {
 		_box->showToast(tr::lng_ai_compose_error_too_long(tr::now));
 		return;
 	}
-	_box->showToast(error.isEmpty()
-		? tr::lng_ai_compose_error(tr::now)
-		: error);
+	_box->showToast(
+		error.isEmpty()
+			? tr::lng_ai_compose_error(tr::now)
+			: error,
+		6000);
 }
 
 void ComposeAiContent::notifyLoadingChanged() {
@@ -2230,9 +2183,6 @@ void ComposeAiBox(not_null<Ui::GenericBox*> box, ComposeAiBoxArgs &&args) {
 	box->addTopButton(st::aiComposeBoxClose, [=] {
 		box->closeBox();
 	})->setAccessibleName(tr::lng_close(tr::now));
-	box->addTopButton(st::aiComposeBoxInfoButton, [=] {
-		box->uiShow()->show(Box(Ui::AboutCocoonBox));
-	})->setAccessibleName(tr::lng_sr_ai_compose_info(tr::now));
 
 	const auto body = box->verticalLayout();
 	const auto tabsSkip = QMargins(0, 0, 0, st::aiComposeBoxStyleTabsSkip);
@@ -2272,7 +2222,7 @@ void ComposeAiBox(not_null<Ui::GenericBox*> box, ComposeAiBoxArgs &&args) {
 		}
 		auto emojiFactory = session->data().customEmojiManager().factory(
 			Data::CustomEmojiSizeTag::Large);
-		auto descriptors = WithAddStyleTab(content->stylesData());
+		auto descriptors = content->stylesData();
 		if (allowPrompt) {
 			descriptors = WithPromptTab(std::move(descriptors));
 		}
@@ -2485,38 +2435,8 @@ void ComposeAiBox(not_null<Ui::GenericBox*> box, ComposeAiBoxArgs &&args) {
 		box->addTopButton(st::aiComposeBoxClose, [=] {
 			box->closeBox();
 		})->setAccessibleName(tr::lng_close(tr::now));
-		box->addTopButton(st::aiComposeBoxInfoButton, [=] {
-			box->uiShow()->show(Box(Ui::AboutCocoonBox));
-		})->setAccessibleName(tr::lng_sr_ai_compose_info(tr::now));
 
-		if (*premiumFlooded) {
-			auto helper = Ui::Text::CustomEmojiHelper();
-			const auto badge = helper.paletteDependent(
-				Ui::Text::CustomEmojiTextBadge(
-					u"x50"_q,
-					st::aiComposeBadge,
-					st::aiComposeBadgeMargin));
-			const auto btn = addApplyButton(
-				*boxStyleNoSend,
-				tr::lng_ai_compose_increase_limit(), nullptr);
-			btn->setContext(helper.context());
-			btn->setText(rpl::single(
-				tr::lng_ai_compose_increase_limit(tr::now, tr::marked)
-					.append(' ')
-					.append(badge)));
-			const auto resolve = ChatHelpers::ResolveWindowDefault();
-			const auto close = crl::guard(box, [=] {
-				box->closeBox();
-			});
-			btn->setClickedCallback([=] {
-				if (const auto controller = resolve(session)) {
-					ShowPremiumPreviewBox(
-						controller,
-						PremiumFeature::AiCompose);
-				}
-				close();
-			});
-		} else if (content->mode() == ComposeAiMode::Style
+		if (content->mode() == ComposeAiMode::Style
 				&& content->promptSelected()
 				&& !content->hasResult()) {
 			const auto btn = addApplyButton(

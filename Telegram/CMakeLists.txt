@@ -157,6 +157,8 @@ set(ayugram_files
         ayu/ui/settings/settings_ayu.h
         ayu/ui/settings/settings_filters.cpp
         ayu/ui/settings/settings_filters.h
+        ayu/ui/settings/settings_ai.cpp
+        ayu/ui/settings/settings_ai.h
         ayu/ui/settings/settings_main.cpp
         ayu/ui/settings/settings_main.h
         ayu/ui/settings/settings_other.cpp
@@ -237,6 +239,8 @@ set(ayugram_files
         ayu/features/translator/implementations/yandex.h
         ayu/features/translator/implementations/base.cpp
         ayu/features/translator/implementations/base.h
+        ayu/features/ai/ollama_ai.cpp
+        ayu/features/ai/ollama_ai.h
         ayu/features/filters/filters_controller.cpp
         ayu/features/filters/filters_controller.h
         ayu/features/filters/filters_cache_controller.cpp

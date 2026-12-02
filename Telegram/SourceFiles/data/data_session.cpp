@@ -893,11 +893,9 @@ not_null<UserData*> Session::processUser(const MTPUser &data) {
 				}
 			}
 		}
-		if (const auto &status = data.vemoji_status()) {
-			result->setEmojiStatus(*status);
-		} else {
-			result->setEmojiStatus(EmojiStatusId());
-		}
+		emojiStatuses().applyFromServer(
+			result,
+			data.vemoji_status() ? &*data.vemoji_status() : nullptr);
 		if (!minimal) {
 			result->setIsContact(data.is_contact()
 				|| data.is_mutual_contact());

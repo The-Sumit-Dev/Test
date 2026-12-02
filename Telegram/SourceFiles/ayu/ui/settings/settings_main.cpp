@@ -10,6 +10,7 @@
 #include "lang_auto.h"
 #include "ayu/ayu_settings.h"
 #include "window/main_window.h"
+#include "ayu/ui/settings/settings_ai.h"
 #include "ayu/ui/settings/settings_appearance.h"
 #include "ayu/ui/settings/settings_ayu.h"
 #include "ayu/ui/settings/settings_chats.h"
@@ -129,6 +130,11 @@ void BuildCategories(SectionBuilder &builder) {
 		.title = tr::lng_settings_shortcuts(),
 		.targetSection = ShortcutsId(),
 		.icon = { &st::menuIconShortcut },
+	});
+	builder.addSectionButton({
+		.title = rpl::single(u"AI Settings"_q),
+		.targetSection = AyuAiId(),
+		.icon = { &st::menuIconBot },
 	});
 
 	builder.addSkip();

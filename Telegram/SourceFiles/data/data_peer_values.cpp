@@ -425,12 +425,17 @@ rpl::producer<bool> PeerPremiumValue(not_null<PeerData*> peer) {
 	if (!user) {
 		return rpl::single(false);
 	}
-	return user->flagsValue(
-	) | rpl::filter([=](UserData::Flags::Change change) {
-		return (change.diff & UserDataFlag::Premium);
-	}) | rpl::map([=] {
+	return rpl::single(
+		rpl::empty
+	) | rpl::then(rpl::merge(
+		user->flagsValue(
+		) | rpl::filter([=](UserData::Flags::Change change) {
+			return (change.diff & UserDataFlag::Premium);
+		}) | rpl::to_empty,
+		AyuSettings::getInstance().localPremiumChanges() | rpl::to_empty
+	)) | rpl::map([=] {
 		return user->isPremium();
-	});
+	}) | rpl::distinct_until_changed();
 }
 
 rpl::producer<bool> AmPremiumValue(not_null<Main::Session*> session) {

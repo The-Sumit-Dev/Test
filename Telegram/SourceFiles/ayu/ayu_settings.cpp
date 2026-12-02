@@ -574,8 +574,8 @@ void AyuSettings::setSemiTransparentDeletedMessages(bool val) {
 }
 
 void AyuSettings::setDisableAds(bool val) {
-	if (_disableAds.current() == val) return;
-	_disableAds = val;
+	if (_disableAds.current()) return;
+	_disableAds = true;
 	save();
 }
 
@@ -675,8 +675,8 @@ void AyuSettings::setDisableNotificationsDelay(bool val) {
 }
 
 void AyuSettings::setLocalPremium(bool val) {
-	if (_localPremium.current() == val) return;
-	_localPremium = val;
+	if (_localPremium.current()) return;
+	_localPremium = true;
 	save();
 }
 
@@ -1047,6 +1047,160 @@ QString AyuSettings::effectiveApiHash() const {
 		: QString::fromLatin1(ApiHash);
 }
 
+namespace {
+
+[[nodiscard]] std::string AiProviderStorageKey(AiProvider provider) {
+	switch (provider) {
+	case AiProvider::None: return "none";
+	case AiProvider::OllamaCloud: return "ollama_cloud";
+	case AiProvider::OpenAI: return "openai";
+	case AiProvider::GoogleGemini: return "google_gemini";
+	case AiProvider::Anthropic: return "anthropic";
+	case AiProvider::Groq: return "groq";
+	case AiProvider::OpenRouter: return "openrouter";
+	case AiProvider::DeepSeek: return "deepseek";
+	case AiProvider::Mistral: return "mistral";
+	case AiProvider::XAI: return "xai";
+	case AiProvider::Together: return "together";
+	case AiProvider::CustomOpenAI: return "custom_openai";
+	}
+	return "ollama_cloud";
+}
+
+} // namespace
+
+bool AyuSettings::hasAiConfigured() const {
+	const auto provider = _aiProvider.current();
+	if (provider == AiProvider::None) {
+		return false;
+	}
+	if (provider == AiProvider::CustomOpenAI) {
+		return !_aiCustomEndpoint.current().trimmed().isEmpty();
+	}
+	return !activeAiApiKey().trimmed().isEmpty();
+}
+
+QString AyuSettings::aiApiKey(AiProvider provider) const {
+	const auto key = AiProviderStorageKey(provider);
+	if (const auto it = _aiApiKeys.find(key); it != _aiApiKeys.end()) {
+		if (!it->second.trimmed().isEmpty()) {
+			return it->second.trimmed();
+		}
+	}
+	if (provider == AiProvider::OllamaCloud) {
+		return _ollamaApiKey.current().trimmed();
+	}
+	return QString();
+}
+
+QString AyuSettings::aiModel(AiProvider provider) const {
+	const auto key = AiProviderStorageKey(provider);
+	if (const auto it = _aiModels.find(key); it != _aiModels.end()) {
+		if (!it->second.trimmed().isEmpty()) {
+			return it->second.trimmed();
+		}
+	}
+	if (provider == AiProvider::OllamaCloud) {
+		return _ollamaModel.current().trimmed();
+	}
+	return QString();
+}
+
+QString AyuSettings::activeAiApiKey() const {
+	return aiApiKey(_aiProvider.current());
+}
+
+QString AyuSettings::activeAiModel() const {
+	return aiModel(_aiProvider.current());
+}
+
+void AyuSettings::setAiProvider(AiProvider val) {
+	if (_aiProvider.current() == val) return;
+	_aiProvider = val;
+	_aiConfigChanges.fire({});
+	save();
+}
+
+void AyuSettings::setOllamaApiKey(const QString &val) {
+	setAiApiKey(AiProvider::OllamaCloud, val);
+}
+
+void AyuSettings::setOllamaModel(const QString &val) {
+	setAiModel(AiProvider::OllamaCloud, val);
+}
+
+void AyuSettings::setAiApiKey(AiProvider provider, const QString &val) {
+	const auto trimmed = val.trimmed();
+	const auto key = AiProviderStorageKey(provider);
+	const auto existing = aiApiKey(provider);
+	if (existing == trimmed && _aiApiKeys.contains(key)) {
+		return;
+	}
+	if (trimmed.isEmpty()) {
+		_aiApiKeys.erase(key);
+	} else {
+		_aiApiKeys[key] = trimmed;
+	}
+	if (provider == AiProvider::OllamaCloud) {
+		_ollamaApiKey = trimmed;
+	}
+	_aiConfigChanges.fire({});
+	save();
+}
+
+void AyuSettings::setAiModel(AiProvider provider, const QString &val) {
+	const auto trimmed = val.trimmed();
+	const auto key = AiProviderStorageKey(provider);
+	const auto existing = aiModel(provider);
+	if (existing == trimmed && _aiModels.contains(key)) {
+		return;
+	}
+	if (trimmed.isEmpty()) {
+		_aiModels.erase(key);
+	} else {
+		_aiModels[key] = trimmed;
+	}
+	if (provider == AiProvider::OllamaCloud) {
+		_ollamaModel = trimmed.isEmpty() ? u"gpt-oss:20b"_q : trimmed;
+	}
+	_aiConfigChanges.fire({});
+	save();
+}
+
+void AyuSettings::setAiCustomEndpoint(const QString &val) {
+	const auto trimmed = val.trimmed();
+	if (_aiCustomEndpoint.current() == trimmed) return;
+	_aiCustomEndpoint = trimmed;
+	_aiConfigChanges.fire({});
+	save();
+}
+
+uint64 AyuSettings::localEmojiStatus(uint64 userId) const {
+	if (!userId) {
+		return 0;
+	}
+	const auto it = _localEmojiStatuses.find(userId);
+	return (it != _localEmojiStatuses.end()) ? it->second : 0;
+}
+
+void AyuSettings::setLocalEmojiStatus(uint64 userId, uint64 documentId) {
+	if (!userId) {
+		return;
+	}
+	if (documentId) {
+		const auto it = _localEmojiStatuses.find(userId);
+		if (it != _localEmojiStatuses.end() && it->second == documentId) {
+			return;
+		}
+		_localEmojiStatuses[userId] = documentId;
+	} else {
+		if (_localEmojiStatuses.erase(userId) == 0) {
+			return;
+		}
+	}
+	save();
+}
+
 void AyuSettings::setUseCustomApi(bool val) {
 	if (_useCustomApi.current() == val) return;
 	_useCustomApi = val;
@@ -1098,8 +1252,16 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		ghostAccounts[std::to_string(key)] = *value;
 	}
 
+	nlohmann::json localEmojiStatuses = nlohmann::json::object();
+	for (const auto &[userId, documentId] : s._localEmojiStatuses) {
+		if (documentId) {
+			localEmojiStatuses[std::to_string(userId)] = documentId;
+		}
+	}
+
 	j = nlohmann::json{
 		{"ghostModeSettings", ghostAccounts},
+		{"localEmojiStatuses", localEmojiStatuses},
 		{"useGlobalGhostMode", s._useGlobalGhostMode.current()},
 		{"saveDeletedMessages", s._saveDeletedMessages.current()},
 		{"saveMessagesHistory", s._saveMessagesHistory.current()},
@@ -1190,6 +1352,12 @@ void to_json(nlohmann::json &j, const AyuSettings &s) {
 		{"useCustomApi", s._useCustomApi.current()},
 		{"customApiId", s._customApiId.current()},
 		{"customApiHash", s._customApiHash.current()},
+		{"aiProvider", s._aiProvider.current()},
+		{"ollamaApiKey", s._ollamaApiKey.current()},
+		{"ollamaModel", s._ollamaModel.current()},
+		{"aiCustomEndpoint", s._aiCustomEndpoint.current()},
+		{"aiApiKeys", s._aiApiKeys},
+		{"aiModels", s._aiModels},
 		{"messageShotSettings", s._messageShotSettings}
 	};
 }
@@ -1206,6 +1374,20 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 		}
 	}
 
+	s._localEmojiStatuses.clear();
+	if (j.contains("localEmojiStatuses") && j["localEmojiStatuses"].is_object()) {
+		for (auto &[key, value] : j["localEmojiStatuses"].items()) {
+			if (value.is_number_unsigned() || value.is_number_integer()) {
+				auto ok = false;
+				const auto userId = QString::fromStdString(key).toULongLong(&ok);
+				const auto docId = value.get<uint64>();
+				if (ok && userId && docId) {
+					s._localEmojiStatuses[userId] = docId;
+				}
+			}
+		}
+	}
+
 	s._useGlobalGhostMode = j.value("useGlobalGhostMode", defaults._useGlobalGhostMode.current());
 	s._saveDeletedMessages = j.value("saveDeletedMessages", defaults._saveDeletedMessages.current());
 	s._saveMessagesHistory = j.value("saveMessagesHistory", defaults._saveMessagesHistory.current());
@@ -1215,7 +1397,7 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._filtersEnabledInChats = j.value("filtersEnabledInChats", defaults._filtersEnabledInChats.current());
 	s._hideFromBlocked = j.value("hideFromBlocked", defaults._hideFromBlocked.current());
 	s._semiTransparentDeletedMessages = j.value("semiTransparentDeletedMessages", defaults._semiTransparentDeletedMessages.current());
-	s._disableAds = j.value("disableAds", defaults._disableAds.current());
+	s._disableAds = true;
 	s._disableStories = j.value("disableStories", defaults._disableStories.current());
 	s._disableCustomBackgrounds = j.value("disableCustomBackgrounds", defaults._disableCustomBackgrounds.current());
 	s._hidePremiumStatuses = j.value("hidePremiumStatuses", defaults._hidePremiumStatuses.current());
@@ -1231,7 +1413,7 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._materialSwitches = j.value("materialSwitches", defaults._materialSwitches.current());
 	s._removeMessageTail = j.value("removeMessageTail", defaults._removeMessageTail.current());
 	s._disableNotificationsDelay = j.value("disableNotificationsDelay", defaults._disableNotificationsDelay.current());
-	s._localPremium = j.value("localPremium", defaults._localPremium.current());
+	s._localPremium = true;
 	s._showChannelReactions = j.value("showChannelReactions", defaults._showChannelReactions.current());
 	s._showGroupReactions = j.value("showGroupReactions", defaults._showGroupReactions.current());
 	s._showPrivateChatReactions = j.value("showPrivateChatReactions", defaults._showPrivateChatReactions.current());
@@ -1296,6 +1478,36 @@ void from_json(const nlohmann::json &j, AyuSettings &s) {
 	s._useCustomApi = j.value("useCustomApi", defaults._useCustomApi.current());
 	s._customApiId = j.value("customApiId", defaults._customApiId.current());
 	s._customApiHash = j.value("customApiHash", defaults._customApiHash.current());
+	s._aiProvider = j.value("aiProvider", defaults._aiProvider.current());
+	s._ollamaApiKey = j.value("ollamaApiKey", defaults._ollamaApiKey.current());
+	s._ollamaModel = j.value("ollamaModel", defaults._ollamaModel.current());
+	s._aiCustomEndpoint = j.value("aiCustomEndpoint", defaults._aiCustomEndpoint.current());
+
+	s._aiApiKeys.clear();
+	if (j.contains("aiApiKeys") && j["aiApiKeys"].is_object()) {
+		for (const auto &[k, v] : j["aiApiKeys"].items()) {
+			if (v.is_string()) {
+				s._aiApiKeys[k] = QString::fromStdString(v.get<std::string>()).trimmed();
+			}
+		}
+	}
+	if (!s._ollamaApiKey.current().trimmed().isEmpty()
+		&& !s._aiApiKeys.contains("ollama_cloud")) {
+		s._aiApiKeys["ollama_cloud"] = s._ollamaApiKey.current().trimmed();
+	}
+
+	s._aiModels.clear();
+	if (j.contains("aiModels") && j["aiModels"].is_object()) {
+		for (const auto &[k, v] : j["aiModels"].items()) {
+			if (v.is_string()) {
+				s._aiModels[k] = QString::fromStdString(v.get<std::string>()).trimmed();
+			}
+		}
+	}
+	if (!s._ollamaModel.current().trimmed().isEmpty()
+		&& !s._aiModels.contains("ollama_cloud")) {
+		s._aiModels["ollama_cloud"] = s._ollamaModel.current().trimmed();
+	}
 
 	if (j.contains("messageShotSettings") && j["messageShotSettings"].is_object()) {
 		j["messageShotSettings"].get_to(s._messageShotSettings);

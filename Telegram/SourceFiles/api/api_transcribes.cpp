@@ -9,6 +9,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "apiwrap.h"
 #include "api/api_text_entities.h"
+#include "ayu/ayu_settings.h"
+#include "ayu/features/ai/ollama_ai.h"
 #include "data/data_channel.h"
 #include "data/data_document.h"
 #include "data/data_peer.h"
@@ -27,6 +29,10 @@ namespace Api {
 Transcribes::Transcribes(not_null<ApiWrap*> api)
 : _session(&api->session())
 , _api(&api->instance()) {
+}
+
+Transcribes::~Transcribes() {
+	*_alive = false;
 }
 
 bool Transcribes::isRated(not_null<HistoryItem*> item) const {
@@ -123,7 +129,8 @@ void Transcribes::toggleSummary(not_null<HistoryItem*> item) {
 		summarize(item);
 	} else if (!i->second.loading) {
 		auto &entry = i->second;
-		if (entry.result.empty()) {
+		if (entry.result.empty()
+			|| entry.result.text.startsWith(u"AI Error: "_q)) {
 			summarize(item);
 		} else {
 			entry.shown = entry.premiumRequired ? false : !entry.shown;
@@ -246,45 +253,74 @@ void Transcribes::summarize(not_null<HistoryItem*> item) {
 	const auto langCode = translatedTo
 		? translatedTo.twoLetterCode()
 		: QString();
-	const auto requestId = _api.request(MTPmessages_SummarizeText(
-		langCode.isEmpty()
-			? MTP_flags(0)
-			: MTP_flags(MTPmessages_summarizeText::Flag::f_to_lang),
-		item->history()->peer->input(),
-		MTP_int(item->id),
-		langCode.isEmpty() ? MTPstring() : MTP_string(langCode),
-		MTPstring() // tone
-	)).done([=](const MTPTextWithEntities &result) {
-		const auto &data = result.data();
-		auto &entry = _summaries[id];
+
+	const auto text = item->originalText().text.trimmed();
+	if (text.isEmpty()) {
+		auto &entry = _summaries.emplace(id).first->second;
 		entry.requestId = 0;
+		entry.shown = true;
 		entry.loading = false;
 		entry.premiumRequired = false;
-		entry.languageId = translatedTo;
-		entry.result = TextWithEntities(
-			qs(data.vtext()),
-			Api::EntitiesFromMTP(_session, data.ventities().v));
-		if (const auto item = _session->data().message(id)) {
-			_session->data().requestItemTextRefresh(item);
-			_session->data().requestItemShowHighlight(item);
-		}
-	}).fail([=](const MTP::Error &error) {
-		auto &entry = _summaries[id];
-		if (error.type() == u"SUMMARY_FLOOD_PREMIUM"_q) {
-			entry.premiumRequired = true;
-		}
-		entry.requestId = 0;
-		entry.shown = false;
-		entry.loading = false;
-		if (const auto item = _session->data().message(id)) {
-			_session->data().requestItemTextRefresh(item);
-		}
-	}).send();
+		entry.result = { .text = u"AI Error: This message has no text to summarize."_q };
+		item->setHasSummaryEntry();
+		_session->data().requestItemTextRefresh(item);
+		_session->data().requestItemResize(item);
+		return;
+	}
 
-	auto &entry = _summaries.emplace(id).first->second;
-	entry.requestId = requestId;
-	entry.shown = true;
-	entry.loading = true;
+	auto systemPrompt = u"Summarize the following message clearly and concisely in bullet points or a short paragraph. Output ONLY the summary."_q;
+	if (!langCode.isEmpty()) {
+		systemPrompt += u" Write the summary in language code '%1'."_q.arg(langCode);
+	}
+
+	{
+		auto &entry = _summaries.emplace(id).first->second;
+		entry.requestId = 0;
+		entry.shown = true;
+		entry.loading = true;
+		entry.premiumRequired = false;
+	}
+
+	const auto alive = _alive;
+	const auto aiRequestId = Ayu::Ai::Client::instance().requestFromSettings(
+		systemPrompt,
+		text,
+		[=](const QString &reply) {
+			if (!*alive) {
+				return;
+			}
+			auto &entry = _summaries[id];
+			entry.requestId = 0;
+			entry.loading = false;
+			entry.shown = true;
+			entry.premiumRequired = false;
+			entry.languageId = translatedTo;
+			entry.result = { .text = reply };
+			if (const auto item = _session->data().message(id)) {
+				_session->data().requestItemTextRefresh(item);
+				_session->data().requestItemShowHighlight(item);
+			}
+		},
+		[=](const QString &error) {
+			if (!*alive) {
+				return;
+			}
+			auto &entry = _summaries[id];
+			entry.requestId = 0;
+			entry.loading = false;
+			entry.shown = true;
+			entry.premiumRequired = false;
+			entry.result = { .text = u"AI Error: "_q + error };
+			if (const auto item = _session->data().message(id)) {
+				_session->data().requestItemTextRefresh(item);
+				_session->data().requestItemResize(item);
+			}
+		});
+	if (aiRequestId) {
+		_summaries[id].requestId = aiRequestId;
+	} else {
+		_summaries[id].loading = false;
+	}
 
 	item->setHasSummaryEntry();
 	_session->data().requestItemResize(item);

@@ -162,7 +162,6 @@ const base::flat_map<Command, QString> &CommandNames() {
 	Command::JustSendMessage,
 	Command::SendSilentMessage,
 	Command::ScheduleMessage,
-	Command::ComposeAiApplyInPlace,
 	Command::ShowRichEditor,
 	Command::ToggleWebPagePreview,
 	Command::MediaViewerFullscreen,
@@ -543,6 +542,7 @@ void Manager::fillDefaults() {
 	set(u"ctrl+]"_q                  , Command::ShowChatPreview);
 
 	set(u"ctrl+r"_q                  , Command::RecordVoice);
+	set(u"ctrl+shift+a"_q            , Command::ComposeAiApplyInPlace);
 
 	_defaults = keysCurrents();
 }

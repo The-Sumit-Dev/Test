@@ -145,4 +145,9 @@ void clearDeletedMessages(not_null<PeerData*> peer, ID topicId) {
 	AyuDatabase::clearDeletedMessages(userId, getDialogIdFromPeer(peer), topicId);
 }
 
+void clearAllMessagesData(not_null<Main::Session*> session) {
+	const ID userId = session->userId().bare & PeerId::kChatTypeMask;
+	AyuDatabase::clearAllMessagesData(userId);
+}
+
 }

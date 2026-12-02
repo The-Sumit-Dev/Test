@@ -465,6 +465,11 @@ HistoryInner::HistoryInner(
 	) | rpl::on_next([=] {
 		update();
 	}, lifetime());
+	session().changes().peerUpdates(
+		Data::PeerUpdate::Flag::EmojiStatus
+	) | rpl::on_next([=] {
+		update();
+	}, lifetime());
 	session().data().itemRemoved(
 	) | rpl::on_next(
 		[this](auto item) { itemRemoved(item); },

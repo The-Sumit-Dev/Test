@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peers/replace_boost_box.h"
 #include "boxes/add_contact_box.h"
 #include "boxes/delete_messages_box.h"
+#include "boxes/premium_limits_box.h"
 #include "boxes/star_gift_auction_box.h"
 #include "window/window_account_switch_process.h"
 #include "window/window_chat_preview.h"
@@ -105,6 +106,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mtproto/mtproto_dc_options.h"
 #include "lang/lang_keys.h"
 #include "apiwrap.h"
 #include "api/api_chat_invite.h"
@@ -2012,6 +2014,31 @@ void SessionController::setupShortcuts() {
 					window->activate();
 				} else {
 					app->domain().maybeActivate(account);
+				}
+			}, _accountSwitchProcess->lifetime());
+
+			_accountSwitchProcess->addAccountRequests(
+			) | rpl::on_next([=] {
+				close();
+				auto &domain = session().domain();
+				domain.removeRedundantAccounts();
+
+				const auto environment = MTP::Environment::Production;
+				auto found = false;
+				for (const auto &[index, account] : domain.accounts()) {
+					const auto raw = account.get();
+					if (!raw->sessionExists()
+						&& raw->mtp().environment() == environment) {
+						found = true;
+					}
+				}
+				if (!found && domain.accounts().size() >= domain.maxAccounts()) {
+					show(Box(AccountsLimitBox, &session()));
+				} else {
+					window().preventOrInvoke([=] {
+						Core::App().setActivePrimaryWindow(&window());
+						session().domain().addActivated(environment);
+					});
 				}
 			}, _accountSwitchProcess->lifetime());
 

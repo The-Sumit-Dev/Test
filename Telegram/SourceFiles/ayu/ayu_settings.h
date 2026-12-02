@@ -8,11 +8,13 @@
 
 #include "ayu/libs/json.hpp"
 #include "ayu/libs/json_ext.hpp"
+#include "rpl/event_stream.h"
 #include "rpl/lifetime.h"
 #include "rpl/producer.h"
 #include "rpl/variable.h"
 
 #include <map>
+#include <string>
 #include <unordered_set>
 
 
@@ -51,6 +53,21 @@ enum class SendWithoutSoundOption {
 	Always = 2,
 };
 
+enum class AiProvider {
+	None = 0,
+	OllamaCloud = 1,
+	OpenAI = 2,
+	GoogleGemini = 3,
+	Anthropic = 4,
+	Groq = 5,
+	OpenRouter = 6,
+	DeepSeek = 7,
+	Mistral = 8,
+	XAI = 9,
+	Together = 10,
+	CustomOpenAI = 11,
+};
+
 NLOHMANN_JSON_SERIALIZE_ENUM(PeerIdDisplay, {
 	{PeerIdDisplay::Hidden, 0},
 	{PeerIdDisplay::TelegramApi, 1},
@@ -80,6 +97,21 @@ NLOHMANN_JSON_SERIALIZE_ENUM(SendWithoutSoundOption, {
 	{SendWithoutSoundOption::Never, 0},
 	{SendWithoutSoundOption::InGhostMode, 1},
 	{SendWithoutSoundOption::Always, 2},
+})
+
+NLOHMANN_JSON_SERIALIZE_ENUM(AiProvider, {
+	{AiProvider::None, "none"},
+	{AiProvider::OllamaCloud, "ollama_cloud"},
+	{AiProvider::OpenAI, "openai"},
+	{AiProvider::GoogleGemini, "google_gemini"},
+	{AiProvider::Anthropic, "anthropic"},
+	{AiProvider::Groq, "groq"},
+	{AiProvider::OpenRouter, "openrouter"},
+	{AiProvider::DeepSeek, "deepseek"},
+	{AiProvider::Mistral, "mistral"},
+	{AiProvider::XAI, "xai"},
+	{AiProvider::Together, "together"},
+	{AiProvider::CustomOpenAI, "custom_openai"},
 })
 
 class GhostModeAccountSettings {
@@ -274,7 +306,7 @@ public:
 	[[nodiscard]] bool filtersEnabledInChats() const { return _filtersEnabledInChats.current(); }
 	[[nodiscard]] bool hideFromBlocked() const { return _hideFromBlocked.current(); }
 	[[nodiscard]] bool semiTransparentDeletedMessages() const { return _semiTransparentDeletedMessages.current(); }
-	[[nodiscard]] bool disableAds() const { return _disableAds.current(); }
+	[[nodiscard]] bool disableAds() const { return true; }
 	[[nodiscard]] bool disableStories() const { return _disableStories.current(); }
 	[[nodiscard]] bool disableCustomBackgrounds() const { return _disableCustomBackgrounds.current(); }
 	[[nodiscard]] bool hidePremiumStatuses() const { return _hidePremiumStatuses.current(); }
@@ -290,7 +322,7 @@ public:
 	[[nodiscard]] bool materialSwitches() const { return _materialSwitches.current(); }
 	[[nodiscard]] bool removeMessageTail() const { return _removeMessageTail.current(); }
 	[[nodiscard]] bool disableNotificationsDelay() const { return _disableNotificationsDelay.current(); }
-	[[nodiscard]] bool localPremium() const { return _localPremium.current(); }
+	[[nodiscard]] bool localPremium() const { return true; }
 	[[nodiscard]] bool showChannelReactions() const { return _showChannelReactions.current(); }
 	[[nodiscard]] bool showGroupReactions() const { return _showGroupReactions.current(); }
 	[[nodiscard]] bool showPrivateChatReactions() const { return _showPrivateChatReactions.current(); }
@@ -357,6 +389,17 @@ public:
 	[[nodiscard]] const QString &customApiHash() const { return _customApiHash.current(); }
 	[[nodiscard]] int effectiveApiId() const;
 	[[nodiscard]] QString effectiveApiHash() const;
+	[[nodiscard]] AiProvider aiProvider() const { return _aiProvider.current(); }
+	[[nodiscard]] const QString &ollamaApiKey() const { return _ollamaApiKey.current(); }
+	[[nodiscard]] const QString &ollamaModel() const { return _ollamaModel.current(); }
+	[[nodiscard]] const QString &aiCustomEndpoint() const { return _aiCustomEndpoint.current(); }
+	[[nodiscard]] QString aiApiKey(AiProvider provider) const;
+	[[nodiscard]] QString aiModel(AiProvider provider) const;
+	[[nodiscard]] QString activeAiApiKey() const;
+	[[nodiscard]] QString activeAiModel() const;
+	[[nodiscard]] bool hasAiConfigured() const;
+	[[nodiscard]] uint64 localEmojiStatus(uint64 userId) const;
+	void setLocalEmojiStatus(uint64 userId, uint64 documentId);
 
 	void setSaveDeletedMessages(bool val);
 	void setSaveMessagesHistory(bool val);
@@ -619,6 +662,21 @@ public:
 	[[nodiscard]] rpl::producer<bool> singleCornerRadiusChanges() const { return _singleCornerRadius.changes(); }
 	[[nodiscard]] rpl::producer<bool> streamerModeValue() const { return _streamerMode.value(); }
 	[[nodiscard]] rpl::producer<bool> streamerModeChanges() const { return _streamerMode.changes(); }
+	[[nodiscard]] rpl::producer<AiProvider> aiProviderValue() const { return _aiProvider.value(); }
+	[[nodiscard]] rpl::producer<AiProvider> aiProviderChanges() const { return _aiProvider.changes(); }
+	[[nodiscard]] rpl::producer<QString> ollamaApiKeyValue() const { return _ollamaApiKey.value(); }
+	[[nodiscard]] rpl::producer<QString> ollamaApiKeyChanges() const { return _ollamaApiKey.changes(); }
+	[[nodiscard]] rpl::producer<QString> ollamaModelValue() const { return _ollamaModel.value(); }
+	[[nodiscard]] rpl::producer<QString> ollamaModelChanges() const { return _ollamaModel.changes(); }
+	[[nodiscard]] rpl::producer<QString> aiCustomEndpointValue() const { return _aiCustomEndpoint.value(); }
+	[[nodiscard]] rpl::producer<> aiConfigChanges() const { return _aiConfigChanges.events(); }
+
+	void setAiProvider(AiProvider val);
+	void setOllamaApiKey(const QString &val);
+	void setOllamaModel(const QString &val);
+	void setAiApiKey(AiProvider provider, const QString &val);
+	void setAiModel(AiProvider provider, const QString &val);
+	void setAiCustomEndpoint(const QString &val);
 
 	friend void to_json(nlohmann::json &j, const AyuSettings &s);
 	friend void from_json(const nlohmann::json &j, AyuSettings &s);
@@ -651,7 +709,7 @@ private:
 	rpl::variable<bool> _materialSwitches = true;
 	rpl::variable<bool> _removeMessageTail = false;
 	rpl::variable<bool> _disableNotificationsDelay = false;
-	rpl::variable<bool> _localPremium = false;
+	rpl::variable<bool> _localPremium = true;
 	rpl::variable<bool> _showChannelReactions = true;
 	rpl::variable<bool> _showGroupReactions = true;
 	rpl::variable<bool> _showPrivateChatReactions = true;
@@ -717,9 +775,17 @@ private:
 	rpl::variable<bool> _useCustomApi = false;
 	rpl::variable<int> _customApiId = 0;
 	rpl::variable<QString> _customApiHash;
+	rpl::variable<AiProvider> _aiProvider = AiProvider::OllamaCloud;
+	rpl::variable<QString> _ollamaApiKey;
+	rpl::variable<QString> _ollamaModel = u"gpt-oss:20b"_q;
+	rpl::variable<QString> _aiCustomEndpoint;
+	std::map<std::string, QString> _aiApiKeys;
+	std::map<std::string, QString> _aiModels;
+	rpl::event_stream<> _aiConfigChanges;
 
 	rpl::variable<bool> _useGlobalGhostMode = true;
 	std::map<uint64, std::unique_ptr<GhostModeAccountSettings>> _ghostAccounts;
+	std::map<uint64, uint64> _localEmojiStatuses;
 
 	MessageShotSettings _messageShotSettings;
 };

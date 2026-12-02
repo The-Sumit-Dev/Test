@@ -82,7 +82,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "ayu/data/messages_storage.h"
 #include "ayu/utils/telegram_helpers.h"
+#include "data/data_histories.h"
 #include "boxes/abstract_box.h"
 #include "styles/style_ayu_icons.h"
 #include "lang_auto.h"
@@ -184,8 +186,7 @@ MainMenu::ToggleAccountsButton::ToggleAccountsButton(
 	}, lifetime());
 
 	auto &settings = Core::App().settings();
-	if (Core::App().domain().accounts().size() < 2
-		&& settings.mainMenuAccountsShown()) {
+	if (settings.mainMenuAccountsShown()) {
 		settings.setMainMenuAccountsShown(false);
 	}
 	settings.mainMenuAccountsShownValue(
@@ -826,6 +827,26 @@ void MainMenu::setupMenu() {
 				Ui::show(std::move(box));
 			});
 		}
+
+		addAction(
+			rpl::single(u"Clear Deleted Messages"_q),
+			{ &st::menuIconDelete }
+		)->setClickedCallback([=] {
+			controller->show(Ui::MakeConfirmBox({
+				.text = rpl::single(
+					u"Clear all saved deleted and edited messages across all chats?"_q),
+				.confirmed = crl::guard(controller, [=](Fn<void()> &&close) {
+					AyuMessages::clearAllMessagesData(&controller->session());
+					controller->session().data().histories().clearAyuDeletedMessages();
+					close();
+					controller->showToast(
+						u"Cleared all deleted and edited messages."_q);
+				}),
+				.confirmText = tr::ayu_ClearDeletedMessagesActionText(),
+				.cancelText = tr::lng_cancel(),
+				.confirmStyle = &st::attentionBoxButton,
+			}));
+		});
 	} else {
 		addAction(
 			tr::lng_profile_add_contact(),

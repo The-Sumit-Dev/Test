@@ -40,7 +40,12 @@ struct Labeled {
 	rpl::producer<QString> label;
 };
 
-[[nodiscard]] std::vector<Labeled> Entries() {
+struct SectionGroup {
+	QString title;
+	std::vector<Labeled> items;
+};
+
+[[nodiscard]] std::vector<SectionGroup> Sections() {
 	using C = S::Command;
 	const auto pinned = [](int index) {
 		return tr::lng_shortcuts_chat_pinned_n(
@@ -57,80 +62,107 @@ struct Labeled {
 			lt_index,
 			rpl::single(QString::number(index)));
 	};
-	const auto separator = Labeled{ C(), nullptr };
-	return {
-		{ C::Close, tr::lng_shortcuts_close() },
-		{ C::Lock, tr::lng_shortcuts_lock() },
-		{ C::Minimize, tr::lng_shortcuts_minimize() },
-		{ C::Quit, tr::lng_shortcuts_quit() },
-		{ C::ReopenClosedWindow, tr::lng_shortcuts_reopen_closed_window() },
-		separator,
-		{ C::Search, tr::lng_shortcuts_search() },
-		separator,
-		{ C::ChatPrevious, tr::lng_shortcuts_chat_previous() },
-		{ C::ChatNext, tr::lng_shortcuts_chat_next() },
-		{ C::ChatFirst, tr::lng_shortcuts_chat_first() },
-		{ C::ChatLast, tr::lng_shortcuts_chat_last() },
-		{ C::ChatSelf, tr::lng_shortcuts_chat_self() },
-		separator,
-		{ C::ChatPinned1, pinned(1) },
-		{ C::ChatPinned2, pinned(2) },
-		{ C::ChatPinned3, pinned(3) },
-		{ C::ChatPinned4, pinned(4) },
-		{ C::ChatPinned5, pinned(5) },
-		{ C::ChatPinned6, pinned(6) },
-		{ C::ChatPinned7, pinned(7) },
-		{ C::ChatPinned8, pinned(8) },
-		separator,
-		{ C::SwitchAccount, tr::lng_shortcuts_switch_account() },
-		{ C::ShowAccount1, account(1) },
-		{ C::ShowAccount2, account(2) },
-		{ C::ShowAccount3, account(3) },
-		{ C::ShowAccount4, account(4) },
-		{ C::ShowAccount5, account(5) },
-		{ C::ShowAccount6, account(6) },
-		separator,
-		{ C::ShowAllChats, tr::lng_shortcuts_show_all_chats() },
-		{ C::ShowFolder1, folder(1) },
-		{ C::ShowFolder2, folder(2) },
-		{ C::ShowFolder3, folder(3) },
-		{ C::ShowFolder4, folder(4) },
-		{ C::ShowFolder5, folder(5) },
-		{ C::ShowFolder6, folder(6) },
-		{ C::ShowFolderLast, tr::lng_shortcuts_show_folder_last() },
-		{ C::FolderNext, tr::lng_shortcuts_folder_next() },
-		{ C::FolderPrevious, tr::lng_shortcuts_folder_previous() },
-		{ C::ShowArchive, tr::lng_shortcuts_archive() },
-		{ C::ShowContacts, tr::lng_shortcuts_contacts() },
-		separator,
-		{ C::ReadChat, tr::lng_shortcuts_read_chat() },
-		{ C::ArchiveChat, tr::lng_shortcuts_archive_chat() },
-		{ C::ShowScheduled, tr::lng_shortcuts_scheduled() },
-		{ C::ShowChatMenu, tr::lng_shortcuts_show_chat_menu() },
-		{ C::ShowChatPreview, tr::lng_shortcuts_show_chat_preview() },
-		separator,
-		{ C::JustSendMessage, tr::lng_shortcuts_just_send() },
-		{ C::SendSilentMessage, tr::lng_shortcuts_silent_send() },
-		{ C::ScheduleMessage, tr::lng_shortcuts_schedule() },
-		separator,
-		{ C::ComposeAiApplyInPlace, tr::lng_shortcuts_ai_compose_apply() },
-		{ C::ShowRichEditor, tr::lng_shortcuts_rich_editor() },
-		{ C::ToggleWebPagePreview, tr::lng_shortcuts_toggle_link_preview() },
-		separator,
-		{ C::RecordVoice, tr::lng_shortcuts_record_voice_message() },
-		{ C::RecordRound, tr::lng_shortcuts_record_round_message() },
-		separator,
-		{ C::ShowAdminLog, tr::lng_shortcuts_admin_log() },
-		separator,
-		{ C::MediaViewerFullscreen, tr::lng_shortcuts_media_fullscreen() },
-		separator,
-		{ C::MediaPlay, tr::lng_shortcuts_media_play() },
-		{ C::MediaPause, tr::lng_shortcuts_media_pause() },
-		{ C::MediaPlayPause, tr::lng_shortcuts_media_play_pause() },
-		{ C::MediaStop, tr::lng_shortcuts_media_stop() },
-		{ C::MediaPrevious, tr::lng_shortcuts_media_previous() },
-		{ C::MediaNext, tr::lng_shortcuts_media_next() },
-	};
+	auto result = std::vector<SectionGroup>();
+	result.push_back({
+		u"Window & Application"_q,
+		{
+			{ C::Close, tr::lng_shortcuts_close() },
+			{ C::Lock, tr::lng_shortcuts_lock() },
+			{ C::Minimize, tr::lng_shortcuts_minimize() },
+			{ C::Quit, tr::lng_shortcuts_quit() },
+			{ C::ReopenClosedWindow, tr::lng_shortcuts_reopen_closed_window() },
+		},
+	});
+	result.push_back({
+		u"Search & Chat Navigation"_q,
+		{
+			{ C::Search, tr::lng_shortcuts_search() },
+			{ C::ChatPrevious, tr::lng_shortcuts_chat_previous() },
+			{ C::ChatNext, tr::lng_shortcuts_chat_next() },
+			{ C::ChatFirst, tr::lng_shortcuts_chat_first() },
+			{ C::ChatLast, tr::lng_shortcuts_chat_last() },
+			{ C::ChatSelf, tr::lng_shortcuts_chat_self() },
+		},
+	});
+	result.push_back({
+		u"Pinned Chats"_q,
+		{
+			{ C::ChatPinned1, pinned(1) },
+			{ C::ChatPinned2, pinned(2) },
+			{ C::ChatPinned3, pinned(3) },
+			{ C::ChatPinned4, pinned(4) },
+			{ C::ChatPinned5, pinned(5) },
+			{ C::ChatPinned6, pinned(6) },
+			{ C::ChatPinned7, pinned(7) },
+			{ C::ChatPinned8, pinned(8) },
+		},
+	});
+	result.push_back({
+		u"Accounts"_q,
+		{
+			{ C::SwitchAccount, tr::lng_shortcuts_switch_account() },
+			{ C::ShowAccount1, account(1) },
+			{ C::ShowAccount2, account(2) },
+			{ C::ShowAccount3, account(3) },
+			{ C::ShowAccount4, account(4) },
+			{ C::ShowAccount5, account(5) },
+			{ C::ShowAccount6, account(6) },
+		},
+	});
+	result.push_back({
+		u"Folders & Lists"_q,
+		{
+			{ C::ShowAllChats, tr::lng_shortcuts_show_all_chats() },
+			{ C::ShowFolder1, folder(1) },
+			{ C::ShowFolder2, folder(2) },
+			{ C::ShowFolder3, folder(3) },
+			{ C::ShowFolder4, folder(4) },
+			{ C::ShowFolder5, folder(5) },
+			{ C::ShowFolder6, folder(6) },
+			{ C::ShowFolderLast, tr::lng_shortcuts_show_folder_last() },
+			{ C::FolderNext, tr::lng_shortcuts_folder_next() },
+			{ C::FolderPrevious, tr::lng_shortcuts_folder_previous() },
+			{ C::ShowArchive, tr::lng_shortcuts_archive() },
+			{ C::ShowContacts, tr::lng_shortcuts_contacts() },
+		},
+	});
+	result.push_back({
+		u"Chat Actions"_q,
+		{
+			{ C::ReadChat, tr::lng_shortcuts_read_chat() },
+			{ C::ArchiveChat, tr::lng_shortcuts_archive_chat() },
+			{ C::ShowScheduled, tr::lng_shortcuts_scheduled() },
+			{ C::ShowChatMenu, tr::lng_shortcuts_show_chat_menu() },
+			{ C::ShowChatPreview, tr::lng_shortcuts_show_chat_preview() },
+			{ C::ShowAdminLog, tr::lng_shortcuts_admin_log() },
+		},
+	});
+	result.push_back({
+		u"Messaging & Composer"_q,
+		{
+			{ C::JustSendMessage, tr::lng_shortcuts_just_send() },
+			{ C::SendSilentMessage, tr::lng_shortcuts_silent_send() },
+			{ C::ScheduleMessage, tr::lng_shortcuts_schedule() },
+			{ C::ComposeAiApplyInPlace, tr::lng_shortcuts_ai_compose_apply() },
+			{ C::ShowRichEditor, tr::lng_shortcuts_rich_editor() },
+			{ C::ToggleWebPagePreview, tr::lng_shortcuts_toggle_link_preview() },
+			{ C::RecordVoice, tr::lng_shortcuts_record_voice_message() },
+			{ C::RecordRound, tr::lng_shortcuts_record_round_message() },
+		},
+	});
+	result.push_back({
+		u"Media & Player"_q,
+		{
+			{ C::MediaViewerFullscreen, tr::lng_shortcuts_media_fullscreen() },
+			{ C::MediaPlay, tr::lng_shortcuts_media_play() },
+			{ C::MediaPause, tr::lng_shortcuts_media_pause() },
+			{ C::MediaPlayPause, tr::lng_shortcuts_media_play_pause() },
+			{ C::MediaStop, tr::lng_shortcuts_media_stop() },
+			{ C::MediaPrevious, tr::lng_shortcuts_media_previous() },
+			{ C::MediaNext, tr::lng_shortcuts_media_next() },
+		},
+	});
+	return result;
 }
 
 [[nodiscard]] QString ToString(const QKeySequence &key) {
@@ -187,9 +219,14 @@ struct SetupShortcutsResult {
 		Ui::VerticalLayout *inner = nullptr;
 		std::vector<std::unique_ptr<Button>> buttons;
 	};
+	struct SectionUi {
+		Ui::SlideWrap<Ui::VerticalLayout> *headerWrap = nullptr;
+		QStringList terms;
+		std::vector<int> entryIndices;
+	};
 	struct State {
 		std::vector<Entry> entries;
-		std::vector<Ui::SlideWrap<Ui::VerticalLayout>*> separators;
+		std::vector<SectionUi> sections;
 		QString query;
 		QStringList resetTerms;
 		rpl::variable<bool> modified;
@@ -199,12 +236,19 @@ struct SetupShortcutsResult {
 		Fn<void(S::Command command)> showMenuFor;
 	};
 	const auto state = content->lifetime().make_state<State>();
-	const auto labeled = Entries();
-	auto &entries = state->entries = ranges::views::all(
-		labeled
-	) | ranges::views::transform([](Labeled labeled) {
-		return Entry{ labeled.command, std::move(labeled.label) };
-	}) | ranges::to_vector;
+	auto sectionGroups = Sections();
+	auto &entries = state->entries;
+	state->sections.reserve(sectionGroups.size());
+	for (auto &group : sectionGroups) {
+		auto ui = SectionUi{
+			.terms = SearchWords(group.title),
+		};
+		for (auto &item : group.items) {
+			ui.entryIndices.push_back(int(entries.size()));
+			entries.push_back(Entry{ item.command, std::move(item.label) });
+		}
+		state->sections.push_back(std::move(ui));
+	}
 
 	for (const auto &[keys, commands] : defaults) {
 		for (const auto command : commands) {
@@ -533,20 +577,28 @@ struct SetupShortcutsResult {
 		const auto reset = MatchesWords(state->resetTerms, words);
 		state->resetShown = reset;
 		auto found = reset && state->modified.current();
-		for (auto &entry : state->entries) {
-			if (!entry.wrap) {
-				continue;
+		for (const auto &section : state->sections) {
+			const auto sectionMatched = !words.isEmpty()
+				&& MatchesWords(section.terms, words);
+			auto anyShown = false;
+			for (const auto idx : section.entryIndices) {
+				auto &entry = state->entries[idx];
+				if (!entry.wrap) {
+					continue;
+				}
+				auto terms = entry.terms;
+				for (const auto &key : entry.now) {
+					terms += KeyWords(key);
+				}
+				const auto shown = sectionMatched
+					|| MatchesWords(terms, words);
+				entry.wrap->toggle(shown, anim::type::instant);
+				anyShown = anyShown || shown;
+				found = found || shown;
 			}
-			auto terms = entry.terms;
-			for (const auto &key : entry.now) {
-				terms += KeyWords(key);
+			if (section.headerWrap) {
+				section.headerWrap->toggle(anyShown, anim::type::instant);
 			}
-			const auto shown = MatchesWords(terms, words);
-			entry.wrap->toggle(shown, anim::type::instant);
-			found = found || shown;
-		}
-		for (const auto separator : state->separators) {
-			separator->toggle(words.isEmpty(), anim::type::instant);
 		}
 		nothingFound->toggle(!found, anim::type::instant);
 	};
@@ -559,40 +611,48 @@ struct SetupShortcutsResult {
 		}
 	}, content->lifetime());
 
-	for (auto &entry : entries) {
-		if (!entry.label) {
-			const auto separator = content->add(
-				object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-					content,
-					object_ptr<Ui::VerticalLayout>(content)),
-				style::margins(),
-				style::al_justify);
-			separator->setDuration(0);
-			AddSkip(separator->entity());
-			AddDivider(separator->entity());
-			AddSkip(separator->entity());
-			state->separators.push_back(separator);
-			continue;
-		}
-		entry.wrap = content->add(
+	for (auto i = 0; i < int(state->sections.size()); ++i) {
+		auto &section = state->sections[i];
+		const auto headerWrap = content->add(
 			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 				content,
 				object_ptr<Ui::VerticalLayout>(content)),
 			style::margins(),
 			style::al_justify);
-		entry.wrap->setDuration(0);
-		entry.inner = entry.wrap->entity();
-		fill(entry);
+		headerWrap->setDuration(0);
+		const auto headerInner = headerWrap->entity();
+		if (i > 0) {
+			AddSkip(headerInner);
+			AddDivider(headerInner);
+		}
+		AddSkip(headerInner);
+		Ui::AddSubsectionTitle(
+			headerInner,
+			rpl::single(sectionGroups[i].title));
+		section.headerWrap = headerWrap;
 
-		const auto raw = &entry;
-		rpl::duplicate(
-			entry.label
-		) | rpl::on_next([=](const QString &text) {
-			raw->terms = SearchWords(text);
-			if (!state->query.isEmpty()) {
-				refreshFilter();
-			}
-		}, content->lifetime());
+		for (const auto idx : section.entryIndices) {
+			auto &entry = entries[idx];
+			entry.wrap = content->add(
+				object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+					content,
+					object_ptr<Ui::VerticalLayout>(content)),
+				style::margins(),
+				style::al_justify);
+			entry.wrap->setDuration(0);
+			entry.inner = entry.wrap->entity();
+			fill(entry);
+
+			const auto raw = &entry;
+			rpl::duplicate(
+				entry.label
+			) | rpl::on_next([=](const QString &text) {
+				raw->terms = SearchWords(text);
+				if (!state->query.isEmpty()) {
+					refreshFilter();
+				}
+			}, content->lifetime());
+		}
 	}
 
 	return {

@@ -7,9 +7,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "base/flat_map.h"
 #include "mtproto/sender.h"
 #include "ui/text/text_entity.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -77,6 +79,7 @@ public:
 	};
 
 	explicit ComposeWithAi(not_null<ApiWrap*> api);
+	~ComposeWithAi();
 
 	[[nodiscard]] static MTPInputAiComposeTone SerializeTone(
 		const std::optional<ToneRef> &tone);
@@ -94,6 +97,9 @@ private:
 
 	const not_null<Main::Session*> _session;
 	MTP::Sender _api;
+	std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
+	mtpRequestId _nextRequestId = 1;
+	base::flat_map<mtpRequestId, uint64> _ollamaRequests;
 
 };
 

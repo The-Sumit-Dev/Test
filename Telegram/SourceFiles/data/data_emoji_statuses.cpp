@@ -21,6 +21,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "ui/controls/tabbed_search.h"
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+#include "ayu/utils/telegram_helpers.h"
+#include "core/application.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+
 namespace Data {
 namespace {
 
@@ -292,7 +299,15 @@ void EmojiStatuses::processClearing() {
 			}
 			++i;
 		} else {
-			i->first->setEmojiStatus(EmojiStatusId());
+			const auto peer = i->first;
+			peer->setEmojiStatus(EmojiStatusId());
+			if (const auto user = peer->asUser()) {
+				if (user->isSelf() && !(user->flags() & UserDataFlag::Premium)) {
+					AyuSettings::getInstance().setLocalEmojiStatus(
+						getBareID(user),
+						0);
+				}
+			}
 			i = clearing.erase(i);
 		}
 	}
@@ -500,6 +515,32 @@ void EmojiStatuses::updateCollectibles(
 	_collectiblesUpdated.fire({});
 }
 
+void EmojiStatuses::applyFromServer(
+		not_null<UserData*> user,
+		const MTPEmojiStatus *status) {
+	if (status) {
+		const auto parsed = parse(*status);
+		if (parsed.id) {
+			user->setEmojiStatus(parsed.id, parsed.until);
+			return;
+		}
+	}
+	const auto bareId = getBareID(user);
+	const auto hasRealPremium = (user->flags() & UserDataFlag::Premium);
+	if (!hasRealPremium
+			&& (user->isSelf()
+				|| (user->id == _owner->session().userPeerId())
+				|| getSession(bareId))) {
+		if (const auto savedId = AyuSettings::getInstance().localEmojiStatus(bareId)) {
+			user->setEmojiStatus(EmojiStatusId{
+				.documentId = DocumentId(savedId),
+			});
+			return;
+		}
+	}
+	user->setEmojiStatus(EmojiStatusId());
+}
+
 void EmojiStatuses::set(EmojiStatusId id, TimeId until) {
 	set(_owner->session().user(), id, until);
 }
@@ -514,6 +555,33 @@ void EmojiStatuses::set(
 		api.request(base::take(requestId)).cancel();
 	}
 	peer->setEmojiStatus(id, until);
+	if (peer->isSelf()) {
+		const auto user = peer->asUser();
+		const auto bareId = getBareID(peer);
+		const auto hasRealPremium = user
+			&& (user->flags() & UserDataFlag::Premium);
+		if (!hasRealPremium) {
+			const auto docId = id.collectible
+				? id.collectible->documentId
+				: id.documentId;
+			AyuSettings::getInstance().setLocalEmojiStatus(
+				bareId,
+				uint64(docId));
+			if (!Core::Quitting()) {
+				for (const auto &[index, account] : Core::App().domain().accounts()) {
+					if (const auto other = account->maybeSession()) {
+						if (other != &_owner->session()) {
+							if (const auto otherUser = other->data().userLoaded(user->id)) {
+								otherUser->setEmojiStatus(id, until);
+							}
+						}
+					}
+				}
+			}
+			return;
+		}
+		AyuSettings::getInstance().setLocalEmojiStatus(bareId, 0);
+	}
 	const auto send = [&](auto &&request) {
 		requestId = api.request(
 			std::move(request)

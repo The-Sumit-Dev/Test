@@ -40,8 +40,7 @@ base::options::toggle HideAiButtonOption({
 bool HasEnoughLinesForAi(
 		not_null<Main::Session*> session,
 		not_null<Ui::InputField*> field) {
-	if (!AyuSettings::getInstance().showAiEditorButtonInMessageField()
-		|| session->data().aiComposeTones().list().empty()) {
+	if (!AyuSettings::getInstance().showAiEditorButtonInMessageField()) {
 		return false;
 	}
 	const auto &style = field->st().style;
