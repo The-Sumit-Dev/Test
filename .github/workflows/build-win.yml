@@ -15,6 +15,9 @@ on:
         required: false
         default: 'b18441a1ff607e10a989891a5462e627'
 
+permissions:
+  contents: read
+
 jobs:
   build-win64:
     name: Build Telegram x64 Release
