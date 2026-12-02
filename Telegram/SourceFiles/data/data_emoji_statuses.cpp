@@ -571,7 +571,7 @@ void EmojiStatuses::set(
 				for (const auto &[index, account] : Core::App().domain().accounts()) {
 					if (const auto other = account->maybeSession()) {
 						if (other != &_owner->session()) {
-							if (const auto otherUser = other->data().userLoaded(user->id)) {
+							if (const auto otherUser = other->data().userLoaded(UserId(bareId))) {
 								otherUser->setEmojiStatus(id, until);
 							}
 						}
