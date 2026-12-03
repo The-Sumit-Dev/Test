@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_chat.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
+#include "ui/painter.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -38,12 +39,33 @@ using namespace Builder;
 struct Labeled {
 	S::Command command = {};
 	rpl::producer<QString> label;
+	int numberedIndex = 0;
 };
 
 struct SectionGroup {
 	QString title;
 	std::vector<Labeled> items;
 };
+
+[[nodiscard]] not_null<Ui::AbstractButton*> CreateShortcutsAddButton(
+		not_null<QWidget*> parent) {
+	const auto button = Ui::CreateChild<Ui::AbstractButton>(parent.get());
+	const auto size = st::settingsShortcutsAddSize;
+	button->resize(size, size);
+	button->setCursor(style::cur_pointer);
+	button->paintRequest(
+	) | rpl::on_next([=] {
+		auto p = Painter(button);
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(button->isOver()
+			? st::activeButtonBgOver
+			: st::windowBgActive);
+		p.drawEllipse(button->rect());
+		st::settingsShortcutsAddIcon.paintInCenter(p, button->rect());
+	}, button->lifetime());
+	return button;
+}
 
 [[nodiscard]] std::vector<SectionGroup> Sections() {
 	using C = S::Command;
@@ -67,10 +89,8 @@ struct SectionGroup {
 		u"Window & Application"_q,
 		{
 			{ C::Close, tr::lng_shortcuts_close() },
-			{ C::Lock, tr::lng_shortcuts_lock() },
 			{ C::Minimize, tr::lng_shortcuts_minimize() },
 			{ C::Quit, tr::lng_shortcuts_quit() },
-			{ C::ReopenClosedWindow, tr::lng_shortcuts_reopen_closed_window() },
 		},
 	});
 	result.push_back({
@@ -87,54 +107,43 @@ struct SectionGroup {
 	result.push_back({
 		u"Pinned Chats"_q,
 		{
-			{ C::ChatPinned1, pinned(1) },
-			{ C::ChatPinned2, pinned(2) },
-			{ C::ChatPinned3, pinned(3) },
-			{ C::ChatPinned4, pinned(4) },
-			{ C::ChatPinned5, pinned(5) },
-			{ C::ChatPinned6, pinned(6) },
-			{ C::ChatPinned7, pinned(7) },
-			{ C::ChatPinned8, pinned(8) },
+			{ C::ChatPinned1, pinned(1), 1 },
+			{ C::ChatPinned2, pinned(2), 2 },
+			{ C::ChatPinned3, pinned(3), 3 },
+			{ C::ChatPinned4, pinned(4), 4 },
+			{ C::ChatPinned5, pinned(5), 5 },
+			{ C::ChatPinned6, pinned(6), 6 },
+			{ C::ChatPinned7, pinned(7), 7 },
+			{ C::ChatPinned8, pinned(8), 8 },
 		},
 	});
 	result.push_back({
 		u"Accounts"_q,
 		{
 			{ C::SwitchAccount, tr::lng_shortcuts_switch_account() },
-			{ C::ShowAccount1, account(1) },
-			{ C::ShowAccount2, account(2) },
-			{ C::ShowAccount3, account(3) },
-			{ C::ShowAccount4, account(4) },
-			{ C::ShowAccount5, account(5) },
-			{ C::ShowAccount6, account(6) },
+			{ C::ShowAccount1, account(1), 1 },
+			{ C::ShowAccount2, account(2), 2 },
+			{ C::ShowAccount3, account(3), 3 },
+			{ C::ShowAccount4, account(4), 4 },
+			{ C::ShowAccount5, account(5), 5 },
+			{ C::ShowAccount6, account(6), 6 },
 		},
 	});
 	result.push_back({
 		u"Folders & Lists"_q,
 		{
 			{ C::ShowAllChats, tr::lng_shortcuts_show_all_chats() },
-			{ C::ShowFolder1, folder(1) },
-			{ C::ShowFolder2, folder(2) },
-			{ C::ShowFolder3, folder(3) },
-			{ C::ShowFolder4, folder(4) },
-			{ C::ShowFolder5, folder(5) },
-			{ C::ShowFolder6, folder(6) },
+			{ C::ShowFolder1, folder(1), 1 },
+			{ C::ShowFolder2, folder(2), 2 },
+			{ C::ShowFolder3, folder(3), 3 },
+			{ C::ShowFolder4, folder(4), 4 },
+			{ C::ShowFolder5, folder(5), 5 },
+			{ C::ShowFolder6, folder(6), 6 },
 			{ C::ShowFolderLast, tr::lng_shortcuts_show_folder_last() },
 			{ C::FolderNext, tr::lng_shortcuts_folder_next() },
 			{ C::FolderPrevious, tr::lng_shortcuts_folder_previous() },
 			{ C::ShowArchive, tr::lng_shortcuts_archive() },
 			{ C::ShowContacts, tr::lng_shortcuts_contacts() },
-		},
-	});
-	result.push_back({
-		u"Chat Actions"_q,
-		{
-			{ C::ReadChat, tr::lng_shortcuts_read_chat() },
-			{ C::ArchiveChat, tr::lng_shortcuts_archive_chat() },
-			{ C::ShowScheduled, tr::lng_shortcuts_scheduled() },
-			{ C::ShowChatMenu, tr::lng_shortcuts_show_chat_menu() },
-			{ C::ShowChatPreview, tr::lng_shortcuts_show_chat_preview() },
-			{ C::ShowAdminLog, tr::lng_shortcuts_admin_log() },
 		},
 	});
 	result.push_back({
@@ -149,18 +158,6 @@ struct SectionGroup {
 			{ C::ToggleWebPagePreview, tr::lng_shortcuts_toggle_link_preview() },
 			{ C::RecordVoice, tr::lng_shortcuts_record_voice_message() },
 			{ C::RecordRound, tr::lng_shortcuts_record_round_message() },
-		},
-	});
-	result.push_back({
-		u"Media & Player"_q,
-		{
-			{ C::MediaViewerFullscreen, tr::lng_shortcuts_media_fullscreen() },
-			{ C::MediaPlay, tr::lng_shortcuts_media_play() },
-			{ C::MediaPause, tr::lng_shortcuts_media_pause() },
-			{ C::MediaPlayPause, tr::lng_shortcuts_media_play_pause() },
-			{ C::MediaStop, tr::lng_shortcuts_media_stop() },
-			{ C::MediaPrevious, tr::lng_shortcuts_media_previous() },
-			{ C::MediaNext, tr::lng_shortcuts_media_next() },
 		},
 	});
 	return result;
@@ -213,6 +210,7 @@ struct SetupShortcutsResult {
 	struct Entry {
 		S::Command command;
 		rpl::producer<QString> label;
+		int numberedIndex = 0;
 		QStringList terms;
 		std::vector<QKeySequence> original;
 		std::vector<QKeySequence> now;
@@ -222,8 +220,11 @@ struct SetupShortcutsResult {
 	};
 	struct SectionUi {
 		Ui::SlideWrap<Ui::VerticalLayout> *headerWrap = nullptr;
+		Ui::AbstractButton *addButton = nullptr;
 		QStringList terms;
 		std::vector<int> entryIndices;
+		int numberedTotal = 0;
+		int numberedShown = 0;
 	};
 	struct State {
 		std::vector<Entry> entries;
@@ -246,7 +247,12 @@ struct SetupShortcutsResult {
 		};
 		for (auto &item : group.items) {
 			ui.entryIndices.push_back(int(entries.size()));
-			entries.push_back(Entry{ item.command, std::move(item.label) });
+			ui.numberedTotal = std::max(ui.numberedTotal, item.numberedIndex);
+			entries.push_back(Entry{
+				.command = item.command,
+				.label = std::move(item.label),
+				.numberedIndex = item.numberedIndex,
+			});
 		}
 		state->sections.push_back(std::move(ui));
 	}
@@ -265,6 +271,24 @@ struct SetupShortcutsResult {
 			const auto i = ranges::find(entries, command, &Entry::command);
 			if (i != end(entries)) {
 				i->now.push_back(keys);
+			}
+		}
+	}
+
+	for (auto &section : state->sections) {
+		for (const auto idx : section.entryIndices) {
+			const auto &entry = entries[idx];
+			if (!entry.numberedIndex) {
+				continue;
+			}
+			auto original = entry.original;
+			auto now = entry.now;
+			ranges::sort(original);
+			ranges::sort(now);
+			if (original != now) {
+				section.numberedShown = std::max(
+					section.numberedShown,
+					entry.numberedIndex);
 			}
 		}
 	}
@@ -539,17 +563,6 @@ struct SetupShortcutsResult {
 		modifiedInner,
 		tr::lng_shortcuts_reset(),
 		st::settingsButtonNoIcon));
-	reset->setClickedCallback([=] {
-		stopRecording();
-		for (auto &entry : state->entries) {
-			if (entry.now != entry.original) {
-				entry.now = entry.original;
-				fill(entry);
-			}
-		}
-		checkModified();
-		S::ResetToDefaults();
-	});
 	AddSkip(modifiedInner);
 	AddDivider(modifiedInner);
 	modifiedWrap->toggleOn(rpl::combine(
@@ -587,22 +600,47 @@ struct SetupShortcutsResult {
 				if (!entry.wrap) {
 					continue;
 				}
+				const auto allowed = !entry.numberedIndex
+					|| (entry.numberedIndex <= section.numberedShown);
 				auto terms = entry.terms;
 				for (const auto &key : entry.now) {
 					terms += KeyWords(key);
 				}
-				const auto shown = sectionMatched
-					|| MatchesWords(terms, words);
+				const auto shown = allowed
+					&& (words.isEmpty()
+						|| sectionMatched
+						|| MatchesWords(terms, words));
 				entry.wrap->toggle(shown, anim::type::instant);
 				anyShown = anyShown || shown;
 				found = found || shown;
 			}
 			if (section.headerWrap) {
-				section.headerWrap->toggle(anyShown, anim::type::instant);
+				section.headerWrap->toggle(
+					words.isEmpty() || anyShown,
+					anim::type::instant);
 			}
 		}
 		nothingFound->toggle(!found, anim::type::instant);
 	};
+
+	reset->setClickedCallback([=] {
+		stopRecording();
+		for (auto &entry : state->entries) {
+			if (entry.now != entry.original) {
+				entry.now = entry.original;
+				fill(entry);
+			}
+		}
+		for (auto &section : state->sections) {
+			section.numberedShown = 0;
+			if (section.addButton) {
+				section.addButton->setVisible(section.numberedTotal > 0);
+			}
+		}
+		checkModified();
+		refreshFilter();
+		S::ResetToDefaults();
+	});
 
 	tr::lng_shortcuts_reset(
 	) | rpl::on_next([=](const QString &text) {
@@ -627,9 +665,34 @@ struct SetupShortcutsResult {
 			AddDivider(headerInner);
 		}
 		AddSkip(headerInner);
-		Ui::AddSubsectionTitle(
+		const auto title = Ui::AddSubsectionTitle(
 			headerInner,
 			rpl::single(sectionGroups[i].title));
+		if (section.numberedTotal > 0) {
+			const auto addButton = CreateShortcutsAddButton(headerInner);
+			section.addButton = addButton;
+			addButton->setVisible(
+				section.numberedShown < section.numberedTotal);
+			rpl::combine(
+				headerInner->widthValue(),
+				title->geometryValue()
+			) | rpl::on_next([=](int width, QRect titleRect) {
+				addButton->moveToRight(
+					st::settingsShortcutsAddSkip,
+					titleRect.y()
+						+ (titleRect.height() - addButton->height()) / 2,
+					width);
+			}, addButton->lifetime());
+			addButton->setClickedCallback([=] {
+				auto &sec = state->sections[i];
+				if (sec.numberedShown < sec.numberedTotal) {
+					++sec.numberedShown;
+					addButton->setVisible(
+						sec.numberedShown < sec.numberedTotal);
+					refreshFilter();
+				}
+			});
+		}
 		section.headerWrap = headerWrap;
 
 		for (const auto idx : section.entryIndices) {
@@ -655,6 +718,7 @@ struct SetupShortcutsResult {
 			}, content->lifetime());
 		}
 	}
+	refreshFilter();
 
 	return {
 		.save = [=] {},

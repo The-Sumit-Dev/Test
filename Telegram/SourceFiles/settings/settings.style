@@ -152,6 +152,9 @@ settingsTTLChatsOn: icon {{ "settings/ttl/autodelete_on", windowActiveTextFg }};
 settingsIconAdd: icon {{ "settings/add", windowFgActive }};
 settingsIconRemove: icon {{ "settings/remove", windowFgActive }};
 settingsFolderShareIcon: icon {{ "settings/folder_links", lightButtonFg }};
+settingsShortcutsAddIcon: icon {{ "settings/plus", activeButtonFg }};
+settingsShortcutsAddSize: 24px;
+settingsShortcutsAddSkip: 22px;
 
 settingsCheckbox: Checkbox(defaultBoxCheckbox) {
 	textPosition: point(15px, 1px);

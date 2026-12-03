@@ -479,7 +479,6 @@ void Manager::fillDefaults() {
 	const auto ctrl = Platform::IsMac() ? u"meta"_q : u"ctrl"_q;
 
 	set(u"ctrl+w"_q                  , Command::Close);
-	set(u"ctrl+f4"_q                 , Command::Close);
 	set(u"ctrl+l"_q                  , Command::Lock);
 	set(u"ctrl+m"_q                  , Command::Minimize);
 	set(u"ctrl+q"_q                  , Command::Quit);
@@ -495,12 +494,8 @@ void Manager::fillDefaults() {
 	set(u"media next"_q              , Command::MediaNext);
 
 	set(u"ctrl+f"_q                  , Command::Search);
-	set(u"search"_q                  , Command::Search);
-	set(u"find"_q                    , Command::Search);
 
-	set(u"ctrl+pgdown"_q             , Command::ChatNext);
 	set(u"alt+down"_q                , Command::ChatNext);
-	set(u"ctrl+pgup"_q               , Command::ChatPrevious);
 	set(u"alt+up"_q                  , Command::ChatPrevious);
 
 	set(u"ctrl+alt+home"_q           , Command::ChatFirst);
