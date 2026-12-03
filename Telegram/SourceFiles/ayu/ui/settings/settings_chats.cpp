@@ -353,17 +353,6 @@ void BuildContextMenuElements(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 		.setter = [](int i) { AyuSettings::getInstance().setShowRepeatMessageInContextMenu(static_cast<ContextMenuVisibility>(i)); },
 		.icon = { &st::ayuRepeatMenuIcon },
 	});
-	if (settings->filtersEnabled()) {
-		ayu.addChooseButton({
-			.id = u"ayu/showAddFilterInContextMenu"_q,
-			.title = tr::ayu_RegexFilterQuickAdd(),
-			.boxTitle = tr::ayu_SettingsContextMenuTitle(),
-			.initialSelection = static_cast<int>(settings->showAddFilterInContextMenu()),
-			.options = options,
-			.setter = [](int i) { AyuSettings::getInstance().setShowAddFilterInContextMenu(static_cast<ContextMenuVisibility>(i)); },
-			.icon = { &st::menuIconAddToFolder },
-		});
-	}
 
 	builder.addSkip();
 	builder.addDividerText(tr::ayu_SettingsContextMenuDescription());

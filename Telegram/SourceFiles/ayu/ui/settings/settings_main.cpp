@@ -14,7 +14,6 @@
 #include "ayu/ui/settings/settings_appearance.h"
 #include "ayu/ui/settings/settings_ayu.h"
 #include "ayu/ui/settings/settings_chats.h"
-#include "ayu/ui/settings/settings_filters.h"
 #include "ayu/ui/settings/settings_general.h"
 #include "settings/sections/settings_shortcuts.h"
 #include "core/version.h"
@@ -106,11 +105,6 @@ void BuildCategories(SectionBuilder &builder) {
 		.title = rpl::single(QString("Spy Toolkit")),
 		.targetSection = AyuGhost::Id(),
 		.icon = { &st::ayuGhostIcon },
-	});
-	builder.addSectionButton({
-		.title = tr::ayu_CategoryFilters(),
-		.targetSection = AyuFilters::Id(),
-		.icon = { &st::menuIconTagFilter },
 	});
 	builder.addSectionButton({
 		.title = tr::ayu_CategoryGeneral(),

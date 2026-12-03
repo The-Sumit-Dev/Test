@@ -259,11 +259,11 @@ void ClearAiApplyBoundSlug() {
 	OptionAiApplyToneSlug.set(QString());
 }
 
-QString AiApplyShortcutText() {
+[[nodiscard]] QString AiShortcutText(Shortcuts::Command command) {
 	for (const auto &[keys, commands] : Shortcuts::KeysCurrents()) {
-		if (commands.contains(Shortcuts::Command::ComposeAiApplyInPlace)) {
+		if (commands.contains(command)) {
 			auto result = keys.toString();
-#ifdef Q_OS_MAC
+#if defined Q_OS_MAC
 			result = result.replace(u"Ctrl+"_q, QString() + QChar(0x2318));
 			result = result.replace(u"Meta+"_q, QString() + QChar(0x2303));
 			result = result.replace(u"Alt+"_q, QString() + QChar(0x2325));
@@ -275,14 +275,15 @@ QString AiApplyShortcutText() {
 	return QString();
 }
 
-void TriggerAiApplyInPlace(
+void TriggerAiInPlace(
 		not_null<Main::Session*> session,
 		std::shared_ptr<Ui::Show> show,
 		not_null<QObject*> guard,
 		not_null<Ui::InputField*> field,
 		TextWithEntities fullFieldText,
-		Fn<void(TextWithTags textWithTags, int cursor)> applyToField) {
-	const auto slug = AiApplyBoundSlug();
+		Fn<void(TextWithTags textWithTags, int cursor)> applyToField,
+		bool fixOnly) {
+	const auto slug = fixOnly ? QString() : AiApplyBoundSlug();
 	const auto cursor = field->textCursor();
 	const auto hasSelection = cursor.hasSelection();
 	const auto selectionStart = cursor.selectionStart();
@@ -305,7 +306,9 @@ void TriggerAiApplyInPlace(
 		return;
 	}
 	if (AyuSettings::getInstance().hasAiConfigured()) {
-		show->showToast(u"Polishing message..."_q, 1500);
+		show->showToast(
+			fixOnly ? u"Fixing message..."_q : u"Polishing message..."_q,
+			1500);
 	}
 	const auto fieldRaw = field.get();
 	auto onDone = crl::guard(guard.get(), [=](TextWithEntities result) {
@@ -385,16 +388,64 @@ void TriggerAiApplyInPlace(
 			std::move(onDone),
 			std::move(onFail));
 	} else {
-		session->api().composeWithAi().request({
+		auto request = ComposeWithAi::Request{
 			.text = std::move(text),
-			.tone = ComposeWithAi::ToneRef{
-				.customPrompt = Ayu::Ai::BuildPolishPrompt(),
-			},
 			.proofread = true,
-		}, [onDone = std::move(onDone)](ComposeWithAi::Result &&result) mutable {
-			onDone(std::move(result.resultText));
-		}, std::move(onFail));
+		};
+		if (!fixOnly) {
+			request.tone = ComposeWithAi::ToneRef{
+				.customPrompt = Ayu::Ai::BuildPolishPrompt(),
+			};
+		}
+		session->api().composeWithAi().request(
+			std::move(request),
+			[onDone = std::move(onDone)](ComposeWithAi::Result &&result) mutable {
+				onDone(std::move(result.resultText));
+			},
+			std::move(onFail));
 	}
+}
+
+QString AiApplyShortcutText() {
+	return AiShortcutText(Shortcuts::Command::ComposeAiApplyInPlace);
+}
+
+QString AiFixShortcutText() {
+	return AiShortcutText(Shortcuts::Command::ComposeAiFixInPlace);
+}
+
+void TriggerAiApplyInPlace(
+		not_null<Main::Session*> session,
+		std::shared_ptr<Ui::Show> show,
+		not_null<QObject*> guard,
+		not_null<Ui::InputField*> field,
+		TextWithEntities fullFieldText,
+		Fn<void(TextWithTags textWithTags, int cursor)> applyToField) {
+	TriggerAiInPlace(
+		session,
+		std::move(show),
+		guard,
+		field,
+		std::move(fullFieldText),
+		std::move(applyToField),
+		false);
+}
+
+void TriggerAiFixInPlace(
+		not_null<Main::Session*> session,
+		std::shared_ptr<Ui::Show> show,
+		not_null<QObject*> guard,
+		not_null<Ui::InputField*> field,
+		TextWithEntities fullFieldText,
+		Fn<void(TextWithTags textWithTags, int cursor)> applyToField) {
+	TriggerAiInPlace(
+		session,
+		std::move(show),
+		guard,
+		field,
+		std::move(fullFieldText),
+		std::move(applyToField),
+		true);
 }
 
 } // namespace Api

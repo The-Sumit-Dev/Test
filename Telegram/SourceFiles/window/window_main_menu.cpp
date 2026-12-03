@@ -99,6 +99,109 @@ namespace {
 
 constexpr auto kPlayStatusLimit = 12;
 
+struct ExpandableMenuResult {
+	not_null<Ui::SettingsButton*> toggle;
+	not_null<Ui::SlideWrap<Ui::VerticalLayout>*> wrap;
+	not_null<Ui::VerticalLayout*> inner;
+};
+
+[[nodiscard]] ExpandableMenuResult AddExpandableMenu(
+		not_null<Ui::VerticalLayout*> container,
+		rpl::producer<QString> text,
+		Settings::IconDescriptor &&descriptor) {
+	const auto toggle = Settings::AddButtonWithIcon(
+		container,
+		std::move(text),
+		st::mainMenuExpandButton,
+		std::move(descriptor));
+	const auto wrap = container->add(
+		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+			container,
+			object_ptr<Ui::VerticalLayout>(container)));
+	wrap->ease = anim::easeOutCubic;
+	wrap->hide(anim::type::instant);
+	const auto inner = wrap->entity();
+
+	const auto arrow = Ui::CreateChild<Ui::RpWidget>(toggle.get());
+	arrow->setAttribute(Qt::WA_TransparentForMouseEvents);
+	const auto arrowSize = st::mainMenuToggleSize * 3;
+	arrow->resize(arrowSize, arrowSize);
+	const auto arrowAnimation
+		= arrow->lifetime().make_state<Ui::Animations::Simple>();
+	arrow->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(arrow);
+		const auto progress = arrowAnimation->value(
+			wrap->toggled() ? 1. : 0.);
+		const auto path = Ui::ToggleUpDownArrowPath(
+			arrow->width() / 2.,
+			arrow->height() / 2.,
+			st::mainMenuToggleSize,
+			st::mainMenuToggleFourStrokes,
+			progress);
+		auto hq = PainterHighQualityEnabler(p);
+		p.fillPath(path, st::windowSubTextFg);
+	}, arrow->lifetime());
+
+	toggle->sizeValue() | rpl::on_next([=](const QSize &s) {
+		arrow->move(
+			s.width() - st::mainMenuTogglePosition.x() - arrow->width() / 2,
+			(s.height() - arrow->height()) / 2);
+	}, arrow->lifetime());
+
+	wrap->toggledValue() | rpl::skip(1) | rpl::on_next([=](bool toggled) {
+		arrowAnimation->start(
+			[=] { arrow->update(); },
+			toggled ? 0. : 1.,
+			toggled ? 1. : 0.,
+			st::slideWrapDuration,
+			anim::easeOutCubic);
+	}, arrow->lifetime());
+
+	toggle->setClickedCallback([=] {
+		wrap->toggle(!wrap->toggled(), anim::type::normal);
+	});
+
+	return { toggle, wrap, inner };
+}
+
+void SetupTreeLines(not_null<Ui::VerticalLayout*> container) {
+	const auto overlay = Ui::CreateChild<Ui::RpWidget>(container.get());
+	overlay->setAttribute(Qt::WA_TransparentForMouseEvents);
+	container->sizeValue() | rpl::on_next([=](const QSize &s) {
+		overlay->setGeometry(0, 0, s.width(), s.height());
+		overlay->raise();
+	}, overlay->lifetime());
+	overlay->paintRequest() | rpl::on_next([=] {
+		const auto count = container->count();
+		if (!count) {
+			return;
+		}
+		auto p = QPainter(overlay);
+		auto hq = PainterHighQualityEnabler(p);
+		p.setOpacity(0.35);
+		const auto penWidth = std::max(1., float64(st::lineWidth));
+		p.setPen(QPen(
+			st::windowSubTextFg->c,
+			penWidth,
+			Qt::SolidLine,
+			Qt::RoundCap,
+			Qt::RoundJoin));
+		const auto xTrunk = float64(st::mainMenuButton.iconLeft + 10);
+		const auto xBranchEnd = float64(st::mainMenuSubButton.iconLeft - 4);
+		auto prevY = 0.;
+		for (auto i = 0; i != count; ++i) {
+			const auto child = container->widgetAt(i).get();
+			if (child->isHidden()) {
+				continue;
+			}
+			const auto yMid = child->y() + child->height() / 2.;
+			p.drawLine(QPointF(xTrunk, prevY), QPointF(xTrunk, yMid));
+			p.drawLine(QPointF(xTrunk, yMid), QPointF(xBranchEnd, yMid));
+			prevY = yMid;
+		}
+	}, overlay->lifetime());
+}
+
 [[nodiscard]] bool CanCheckSpecialEvent() {
 	static const auto result = [] {
 		const auto now = QDate::currentDate();
@@ -783,25 +886,17 @@ void MainMenu::setupMenu() {
 		});
 
 		if (settings.showLReadToggleInDrawer() || settings.showSReadToggleInDrawer()) {
-			const auto readToggle = addAction(
+			const auto readMenu = AddExpandableMenu(
+				_menu,
 				rpl::single(u"Mark All as Read"_q),
-				{&st::ayuSReadMenuIcon});
-			const auto readWrap = _menu->add(
-				object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-					_menu,
-					object_ptr<Ui::VerticalLayout>(_menu)));
-			readWrap->hide(anim::type::instant);
-			const auto readInner = readWrap->entity();
-
-			readToggle->setClickedCallback([=] {
-				readWrap->toggle(!readWrap->toggled(), anim::type::normal);
-			});
+				{ &st::ayuSReadMenuIcon });
+			const auto readInner = readMenu.inner;
 
 			if (settings.showLReadToggleInDrawer()) {
 				AddButtonWithIcon(
 					readInner,
 					tr::ayu_LReadMessages(),
-					st::mainMenuButton,
+					st::mainMenuSubButton,
 					{&st::ayuLReadMenuIcon}
 				)->setClickedCallback([=]() mutable {
 					auto &ghost = AyuSettings::ghost(&controller->session());
@@ -835,7 +930,7 @@ void MainMenu::setupMenu() {
 				AddButtonWithIcon(
 					readInner,
 					tr::ayu_SReadMessages(),
-					st::mainMenuButton,
+					st::mainMenuSubButton,
 					{&st::ayuSReadMenuIcon}
 				)->setClickedCallback([=] {
 					auto box = Ui::MakeConfirmBox({
@@ -846,26 +941,20 @@ void MainMenu::setupMenu() {
 					Ui::show(std::move(box));
 				});
 			}
+
+			SetupTreeLines(readInner);
 		}
 
-		const auto clearToggle = addAction(
+		const auto clearMenu = AddExpandableMenu(
+			_menu,
 			rpl::single(u"Clear Storage"_q),
 			{ &st::menuIconDelete });
-		const auto clearWrap = _menu->add(
-			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-				_menu,
-				object_ptr<Ui::VerticalLayout>(_menu)));
-		clearWrap->hide(anim::type::instant);
-		const auto clearInner = clearWrap->entity();
-
-		clearToggle->setClickedCallback([=] {
-			clearWrap->toggle(!clearWrap->toggled(), anim::type::normal);
-		});
+		const auto clearInner = clearMenu.inner;
 
 		AddButtonWithIcon(
 			clearInner,
 			rpl::single(u"Clear Deleted Messages"_q),
-			st::mainMenuButton,
+			st::mainMenuSubButton,
 			{ &st::menuIconDelete }
 		)->setClickedCallback([=] {
 			controller->show(Ui::MakeConfirmBox({
@@ -887,7 +976,7 @@ void MainMenu::setupMenu() {
 		AddButtonWithIcon(
 			clearInner,
 			rpl::single(u"Clear Edited Messages"_q),
-			st::mainMenuButton,
+			st::mainMenuSubButton,
 			{ &st::ayuEditsHistoryIcon }
 		)->setClickedCallback([=] {
 			controller->show(Ui::MakeConfirmBox({
@@ -904,6 +993,8 @@ void MainMenu::setupMenu() {
 				.confirmStyle = &st::attentionBoxButton,
 			}));
 		});
+
+		SetupTreeLines(clearInner);
 	} else {
 		addAction(
 			tr::lng_profile_add_contact(),

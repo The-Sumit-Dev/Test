@@ -568,15 +568,26 @@ void BuildShortcutSection(SectionBuilder &builder) {
 		.targetSection = ShortcutsId(),
 		.icon = { &st::menuIconShortcut },
 	});
+	builder.addSectionButton({
+		.title = rpl::single(u"Fix Message Shortcut"_q),
+		.targetSection = ShortcutsId(),
+		.icon = { &st::menuIconShortcut },
+	});
 
 	const auto shortcut = Api::AiApplyShortcutText();
 	const auto shortcutLabel = shortcut.isEmpty()
 		? u"Ctrl+Shift+A"_q
 		: shortcut;
+	const auto fixShortcut = Api::AiFixShortcutText();
+	const auto fixShortcutLabel = fixShortcut.isEmpty()
+		? u"Ctrl+Shift+F"_q
+		: fixShortcut;
 	builder.addDividerText(rpl::single(
 		u"Write any message (even a single line) and press the Polish shortcut ("_q
 		+ shortcutLabel
-		+ u") to rewrite it cleanly into a friendly, professional message. All AI features use your chosen provider instead of Telegram."_q));
+		+ u") to rewrite it, or the Fix shortcut ("_q
+		+ fixShortcutLabel
+		+ u") to fix grammar and spelling. All AI features use your chosen provider instead of Telegram."_q));
 }
 
 const auto kMeta = BuildHelper({

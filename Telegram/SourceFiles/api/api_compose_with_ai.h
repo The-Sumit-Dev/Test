@@ -115,8 +115,17 @@ void SetAiApplyBoundSlug(const QString &slug);
 void ClearAiApplyBoundSlug();
 
 [[nodiscard]] QString AiApplyShortcutText();
+[[nodiscard]] QString AiFixShortcutText();
 
 void TriggerAiApplyInPlace(
+	not_null<Main::Session*> session,
+	std::shared_ptr<Ui::Show> show,
+	not_null<QObject*> guard,
+	not_null<Ui::InputField*> field,
+	TextWithEntities fullFieldText,
+	Fn<void(TextWithTags textWithTags, int cursor)> applyToField);
+
+void TriggerAiFixInPlace(
 	not_null<Main::Session*> session,
 	std::shared_ptr<Ui::Show> show,
 	not_null<QObject*> guard,

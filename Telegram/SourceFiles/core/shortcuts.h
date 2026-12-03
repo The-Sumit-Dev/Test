@@ -72,6 +72,7 @@ enum class Command {
 	SendSilentMessage,
 	ScheduleMessage,
 	ComposeAiApplyInPlace,
+	ComposeAiFixInPlace,
 	ShowRichEditor,
 	ToggleWebPagePreview,
 

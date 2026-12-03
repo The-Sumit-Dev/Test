@@ -137,6 +137,7 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"message_silently"_q              , Command::SendSilentMessage },
 	{ u"message_scheduled"_q             , Command::ScheduleMessage },
 	{ u"ai_compose_apply"_q              , Command::ComposeAiApplyInPlace },
+	{ u"ai_compose_fix"_q                , Command::ComposeAiFixInPlace },
 	{ u"show_rich_editor"_q              , Command::ShowRichEditor },
 	{ u"toggle_webpage_preview"_q        , Command::ToggleWebPagePreview },
 	{ u"media_viewer_video_fullscreen"_q , Command::MediaViewerFullscreen },
@@ -543,6 +544,7 @@ void Manager::fillDefaults() {
 
 	set(u"ctrl+r"_q                  , Command::RecordVoice);
 	set(u"ctrl+shift+a"_q            , Command::ComposeAiApplyInPlace);
+	set(u"ctrl+shift+f"_q            , Command::ComposeAiFixInPlace);
 
 	_defaults = keysCurrents();
 }

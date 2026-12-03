@@ -4496,6 +4496,14 @@ void ComposeControls::initVoiceRecordBar() {
 				triggerAiApplyInPlace();
 				return true;
 			});
+		_field
+			&& _field->isVisible()
+			&& Data::CanSendTexts(_history->peer)
+			&& request->check(Command::ComposeAiFixInPlace, 1)
+			&& request->handle([=] {
+				triggerAiFixInPlace();
+				return true;
+			});
 		canShowRichEditor()
 			&& request->check(Command::ShowRichEditor, 1)
 			&& request->handle([=] {
@@ -5374,6 +5382,26 @@ void ComposeControls::triggerAiApplyInPlace() {
 	}
 	const auto field = _field;
 	Api::TriggerAiApplyInPlace(
+		_session,
+		_show,
+		_wrap.get(),
+		field,
+		prepareTextForEditMsg(),
+		crl::guard(_wrap.get(), [=](TextWithTags textWithTags, int cursor) {
+			setFieldText(
+				textWithTags,
+				TextUpdateEvent::SaveDraft,
+				Ui::InputField::HistoryAction::NewEntry);
+			field->setCursorPosition(cursor);
+		}));
+}
+
+void ComposeControls::triggerAiFixInPlace() {
+	if (!_session) {
+		return;
+	}
+	const auto field = _field;
+	Api::TriggerAiFixInPlace(
 		_session,
 		_show,
 		_wrap.get(),

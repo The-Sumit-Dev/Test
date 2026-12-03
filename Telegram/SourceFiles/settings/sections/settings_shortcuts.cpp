@@ -144,6 +144,7 @@ struct SectionGroup {
 			{ C::SendSilentMessage, tr::lng_shortcuts_silent_send() },
 			{ C::ScheduleMessage, tr::lng_shortcuts_schedule() },
 			{ C::ComposeAiApplyInPlace, tr::lng_shortcuts_ai_compose_apply() },
+			{ C::ComposeAiFixInPlace, rpl::single(u"Fix Message with AI"_q) },
 			{ C::ShowRichEditor, tr::lng_shortcuts_rich_editor() },
 			{ C::ToggleWebPagePreview, tr::lng_shortcuts_toggle_link_preview() },
 			{ C::RecordVoice, tr::lng_shortcuts_record_voice_message() },
@@ -824,6 +825,8 @@ QString ShortcutsHighlightId(::Shortcuts::Command command) {
 	switch (command) {
 	case ::Shortcuts::Command::ComposeAiApplyInPlace:
 		return u"shortcuts/ai_compose_apply"_q;
+	case ::Shortcuts::Command::ComposeAiFixInPlace:
+		return u"shortcuts/ai_compose_fix"_q;
 	default:
 		return {};
 	}

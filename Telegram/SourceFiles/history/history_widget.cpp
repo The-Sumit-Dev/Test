@@ -219,7 +219,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
-#include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/features/forward/ayu_forward.h"
@@ -803,11 +802,8 @@ HistoryWidget::HistoryWidget(
 		item->mainView()->itemDataChanged();
 	}, lifetime());
 
-	rpl::merge(
-		session().changes().peerUpdates(
-			Data::PeerUpdate::Flag::IsBlocked
-		) | rpl::to_empty,
-		FiltersCacheController::updates()
+	session().changes().peerUpdates(
+		Data::PeerUpdate::Flag::IsBlocked
 	) | rpl::on_next(
 		[=]
 		{
@@ -2816,6 +2812,13 @@ void HistoryWidget::setupShortcuts() {
 			&& request->check(Command::ComposeAiApplyInPlace, 1)
 			&& request->handle([=] {
 				triggerAiApplyInPlace();
+				return true;
+			});
+		_canSendTexts
+			&& _field->isVisible()
+			&& request->check(Command::ComposeAiFixInPlace, 1)
+			&& request->handle([=] {
+				triggerAiFixInPlace();
 				return true;
 			});
 		canShowRichEditor()
@@ -5549,6 +5552,22 @@ void HistoryWidget::showAiComposeBox() {
 
 void HistoryWidget::triggerAiApplyInPlace() {
 	Api::TriggerAiApplyInPlace(
+		&session(),
+		controller()->uiShow(),
+		this,
+		_field,
+		prepareTextForEditMsg(),
+		crl::guard(this, [=](TextWithTags textWithTags, int cursor) {
+			setFieldText(
+				textWithTags,
+				TextUpdateEvent::SaveDraft,
+				Ui::InputField::HistoryAction::NewEntry);
+			_field->setCursorPosition(cursor);
+		}));
+}
+
+void HistoryWidget::triggerAiFixInPlace() {
+	Api::TriggerAiFixInPlace(
 		&session(),
 		controller()->uiShow(),
 		this,

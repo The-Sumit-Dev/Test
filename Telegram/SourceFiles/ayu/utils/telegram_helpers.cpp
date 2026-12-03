@@ -14,7 +14,6 @@
 #include "ayu/ayu_worker.h"
 #include "ayu/data/entities.h"
 #include "ayu/data/messages_storage.h"
-#include "ayu/features/filters/filters_controller.h"
 #include "ayu/ui/boxes/donate_info_box.h"
 #include "ayu/ui/toasts.h"
 #include "ayu/utils/rc_manager.h"
@@ -295,11 +294,7 @@ Fn<void()> badgeClickHandler(not_null<PeerData*> peer) {
 }
 
 bool isMessageHidden(const not_null<HistoryItem*> item) {
-	if (AyuState::isHidden(item)) {
-		return true;
-	}
-
-	return FiltersController::filtered(item);
+	return AyuState::isHidden(item);
 }
 
 void MarkAsReadChatList(not_null<Dialogs::MainList*> list) {

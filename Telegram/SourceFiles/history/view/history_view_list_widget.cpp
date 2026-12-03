@@ -107,7 +107,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QMimeData>
 
 // AyuGram includes
-#include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/utils/telegram_helpers.h"
 
 
@@ -663,11 +662,8 @@ ListWidget::ListWidget(
 		}
 	}, lifetime());
 
-	rpl::merge(
-		_session->changes().peerUpdates(
-			Data::PeerUpdate::Flag::IsBlocked
-		) | rpl::to_empty,
-		FiltersCacheController::updates()
+	_session->changes().peerUpdates(
+		Data::PeerUpdate::Flag::IsBlocked
 	) | rpl::on_next([=] {
 		crl::on_main(this, [=] {
 			if (_viewsCapacity.empty()) {

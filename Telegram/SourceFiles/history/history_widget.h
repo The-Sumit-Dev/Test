@@ -571,6 +571,7 @@ private:
 	void updateAiButtonGeometry();
 	void showAiComposeBox();
 	void triggerAiApplyInPlace();
+	void triggerAiFixInPlace();
 	void initSendAsFileButton();
 	void sendTextAsFile(
 		const QString &fileText,

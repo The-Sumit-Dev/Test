@@ -13,13 +13,10 @@
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_state.h"
 #include "ayu/data/messages_storage.h"
-#include "ayu/features/filters/filters_controller.h"
 #include "ayu/features/forward/ayu_forward.h"
 #include "ayu/features/forward/ayu_forward_rich.h"
 #include "ayu/ui/context_menu/menu_item_subtext.h"
 #include "ayu/ui/message_history/history_section.h"
-#include "ayu/ui/settings/filters/edit_filter.h"
-#include "ayu/ui/settings/filters/settings_filters_list.h"
 #include "ayu/utils/qt_key_modifiers_extended.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "base/call_delayed.h"
@@ -256,11 +253,7 @@ void AddAyuGramActions(PeerData *peerData,
 	}
 
 	const auto &settings = AyuSettings::getInstance();
-	const auto user = peerData->asUser();
-	const auto showFilters = settings.filtersEnabled()
-		&& (!user || user->isBot());
-	const auto saveDeletedMessages = settings.saveDeletedMessages();
-	if (!showFilters && !saveDeletedMessages) {
+	if (!settings.saveDeletedMessages()) {
 		return;
 	}
 
@@ -273,53 +266,24 @@ void AddAyuGramActions(PeerData *peerData,
 		.icon = &st::menuIconGroupReactions,
 		.fillSubmenu = [=](not_null<Ui::PopupMenu*> menu) {
 			const auto addAction = Ui::Menu::CreateAddActionCallback(menu);
-			if (showFilters) {
-				addAction(
-					tr::ayu_ViewFiltersMenuText(tr::now),
-					[=]
-					{
-						sessionController->dialogId = getDialogIdFromPeer(peerData);
-						sessionController->showExclude = true;
-						sessionController->shadowBan = false;
-						sessionController->showSettings(Settings::AyuFiltersList::Id());
-					},
-					&st::menuIconAddToFolder);
-			}
-			const auto filteredToggleShown = FiltersController::filteredMessagesShown(peerData);
-			if (filteredToggleShown) {
-				addAction(
-					*filteredToggleShown
-						? tr::ayu_HideFilteredMessagesMenuText(tr::now)
-						: tr::ayu_ShowFilteredMessagesMenuText(tr::now),
-					[=]
-					{
-						FiltersController::toggleFilteredMessagesShown(peerData);
-					},
-					*filteredToggleShown
-						? &st::menuIconCaptionHide
-						: &st::menuIconCaptionShow);
-			}
-			if (saveDeletedMessages) {
-				addAction(
-					tr::ayu_ViewDeletedMenuText(tr::now),
-					[=]
-					{
-						if (const auto window = sessionController->session().tryResolveWindow()) {
-							window->showSection(std::make_shared<MessageHistory::SectionMemento>(
-								peerData,
-								nullptr,
-								topicId));
-						}
-					},
-					&st::menuIconArchive);
-				if (showFilters || filteredToggleShown.value_or(false)) addAction({ .isSeparator = true });
-				addAction({
-					.text = tr::ayu_ClearDeletedMenuText(tr::now),
-					.handler = ClearDeletedMessagesHandler(sessionController, peerData, topicId),
-					.icon = &st::menuIconClearAttention,
-					.isAttention = true,
-				});
-			}
+			addAction(
+				tr::ayu_ViewDeletedMenuText(tr::now),
+				[=]
+				{
+					if (const auto window = sessionController->session().tryResolveWindow()) {
+						window->showSection(std::make_shared<MessageHistory::SectionMemento>(
+							peerData,
+							nullptr,
+							topicId));
+					}
+				},
+				&st::menuIconArchive);
+			addAction({
+				.text = tr::ayu_ClearDeletedMenuText(tr::now),
+				.handler = ClearDeletedMessagesHandler(sessionController, peerData, topicId),
+				.icon = &st::menuIconClearAttention,
+				.isAttention = true,
+			});
 		},
 	});
 }
@@ -427,39 +391,6 @@ void AddOpenChannelAction(PeerData *peerData,
 			sessionController->showPeerHistory(chat, Window::SectionShow::Way::Forward);
 		},
 		&st::menuIconChannel);
-}
-
-void AddShadowBanAction(PeerData *peerData,
-						const Window::PeerMenuCallback &addCallback) {
-	const auto &settings = AyuSettings::getInstance();
-	if (!peerData || !(peerData->isUser() || peerData->isBroadcast()) || !settings.filtersEnabled()) {
-		return;
-	}
-
-	if (const auto user = peerData->asUser()) {
-		if (user->isSelf()) {
-			return;
-		}
-	}
-
-	const auto realId = getDialogIdFromPeer(peerData);
-	const auto shadowBanned = AyuSettings::getInstance().isShadowBanned(realId);
-	const auto toggleShadowBan = [=]
-	{
-		if (shadowBanned) {
-			AyuSettings::getInstance().removeShadowBan(realId);
-		} else {
-			AyuSettings::getInstance().addShadowBan(realId);
-		}
-	};
-
-	addCallback({
-		.text = (shadowBanned
-					 ? tr::ayu_FiltersQuickUnshadowBan(tr::now)
-					 : tr::ayu_FiltersQuickShadowBan(tr::now)),
-		.handler = toggleShadowBan,
-		.icon = shadowBanned ? &st::menuIconShowInChat : &st::menuIconStealth,
-	});
 }
 
 void AddDeleteOwnMessagesAction(PeerData *peerData,
@@ -972,34 +903,6 @@ void AddBurnAction(not_null<Ui::PopupMenu*> menu, HistoryItem *item) {
 				}).send();
 		},
 		&st::menuIconTTLAny);
-}
-
-void AddCreateFilterAction(not_null<Ui::PopupMenu*> menu,
-						   not_null<Window::SessionController*> controller,
-						   HistoryItem *item,
-						   const QString &selectedText) {
-	const auto &settings = AyuSettings::getInstance();
-	if (!needToShowItem(settings.showAddFilterInContextMenu()) || !settings.filtersEnabled()) {
-		return;
-	}
-
-	if (!item || selectedText.isEmpty()) {
-		return;
-	}
-
-	menu->addAction(
-		tr::ayu_RegexFilterQuickAdd(tr::now),
-		[=]
-		{
-			RegexFilter filter;
-			filter.text = selectedText.toStdString();
-			filter.enabled = true;
-			filter.caseInsensitive = true;
-			filter.reversed = false;
-
-			controller->show(Settings::RegexEditBox(&filter, {}, getDialogIdFromPeer(item->history()->peer), true));
-		},
-		&st::menuIconAddToFolder);
 }
 
 } // namespace AyuUi
