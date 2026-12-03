@@ -889,6 +889,27 @@ void SetupAccountsWrap(
 		st::mainMenuAddAccountButton);
 	const auto raw = result.data();
 
+	if (active) {
+		const auto highlight = Ui::CreateChild<Ui::RpWidget>(raw);
+		highlight->setAttribute(Qt::WA_TransparentForMouseEvents);
+		raw->sizeValue(
+		) | rpl::on_next([=](QSize size) {
+			highlight->setGeometry(QRect(QPoint(), size));
+		}, highlight->lifetime());
+		highlight->paintRequest(
+		) | rpl::on_next([=] {
+			auto p = Painter(highlight);
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBgActive);
+			p.setOpacity(0.15);
+			const auto margin = st::lineWidth * 4;
+			const auto rect = highlight->rect().marginsRemoved(
+				QMargins(margin, st::lineWidth, margin, st::lineWidth));
+			p.drawRoundedRect(rect, st::roundRadiusLarge, st::roundRadiusLarge);
+		}, highlight->lifetime());
+	}
+
 	{
 		const auto container = Badge::AddRight(raw, st::mainMenuAccountLine);
 		const auto composedBadge = Ui::CreateChild<ComposedBadge>(

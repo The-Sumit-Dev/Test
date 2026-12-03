@@ -413,6 +413,26 @@ void clearDeletedMessages(ID userId, ID dialogId, ID topicId) {
 	}
 }
 
+void clearAllDeletedMessages(ID userId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.remove_all<DeletedMessage>(
+			where(column<DeletedMessage>(&DeletedMessage::userId) == userId));
+	} catch (std::exception &ex) {
+		LOG(("Failed to clear all deleted messages: %1").arg(ex.what()));
+	}
+}
+
+void clearAllEditedMessages(ID userId) {
+	std::lock_guard lock(databaseMutex);
+	try {
+		storage.remove_all<EditedMessage>(
+			where(column<EditedMessage>(&EditedMessage::userId) == userId));
+	} catch (std::exception &ex) {
+		LOG(("Failed to clear all edited messages: %1").arg(ex.what()));
+	}
+}
+
 void clearAllMessagesData(ID userId) {
 	std::lock_guard lock(databaseMutex);
 	try {

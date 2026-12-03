@@ -10,7 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
 #include "ayu/ayu_settings.h"
-#include "ayu/features/ai/ollama_ai.h"
+#include "ayu/features/ai/ai_client.h"
 #include "base/options.h"
 #include "core/shortcuts.h"
 #include "data/data_ai_compose_tones.h"

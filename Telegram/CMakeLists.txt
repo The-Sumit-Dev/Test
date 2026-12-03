@@ -239,8 +239,8 @@ set(ayugram_files
         ayu/features/translator/implementations/yandex.h
         ayu/features/translator/implementations/base.cpp
         ayu/features/translator/implementations/base.h
-        ayu/features/ai/ollama_ai.cpp
-        ayu/features/ai/ollama_ai.h
+        ayu/features/ai/ai_client.cpp
+        ayu/features/ai/ai_client.h
         ayu/features/filters/filters_controller.cpp
         ayu/features/filters/filters_controller.h
         ayu/features/filters/filters_cache_controller.cpp

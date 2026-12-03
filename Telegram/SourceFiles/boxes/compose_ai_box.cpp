@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/send_button.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/effects/skeleton_animation.h"
+#include "ui/emoji_config.h"
 #include "ui/layers/generic_box.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
@@ -241,11 +242,30 @@ enum class CardState {
 		opacity);
 }
 
+[[nodiscard]] EmojiPtr ResolveDefaultToneEmoji(const Data::AiComposeTone &tone) {
+	const auto key = tone.isDefault ? tone.defaultType : tone.slug;
+	if (key == u"friendly"_q) {
+		return Ui::Emoji::Find(u"\U0001F60A"_q); // 😊
+	} else if (key == u"professional"_q) {
+		return Ui::Emoji::Find(u"\U0001F4BC"_q); // 💼
+	} else if (key == u"casual"_q) {
+		return Ui::Emoji::Find(u"\U0001F60E"_q); // 😎
+	} else if (key == u"concise"_q) {
+		return Ui::Emoji::Find(u"\u26A1"_q); // ⚡
+	} else if (key == u"formal"_q) {
+		return Ui::Emoji::Find(u"\U0001F3A9"_q); // 🎩
+	} else if (key == u"witty"_q) {
+		return Ui::Emoji::Find(u"\U0001F61C"_q); // 😜
+	}
+	return Ui::Emoji::Find(u"\u2728"_q); // ✨
+}
+
 [[nodiscard]] Ui::LabeledEmojiTab ResolveStyleDescriptor(
 		const Data::AiComposeTone &tone) {
 	return {
 		.id = tone.isDefault ? tone.defaultType : QString::number(tone.id),
 		.label = tone.title,
+		.emoji = tone.emojiId ? nullptr : ResolveDefaultToneEmoji(tone),
 		.customEmojiData = tone.emojiId
 			? Data::SerializeCustomEmojiId(tone.emojiId)
 			: QString(),

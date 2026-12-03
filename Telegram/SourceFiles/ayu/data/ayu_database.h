@@ -30,6 +30,8 @@ std::vector<DeletedMessage> getDeletedMessages(ID userId, ID dialogId, ID topicI
 bool hasDeletedMessages(ID userId, ID dialogId, ID topicId);
 void removeDeletedMessage(ID userId, ID dialogId, ID messageId);
 void clearDeletedMessages(ID userId, ID dialogId, ID topicId);
+void clearAllDeletedMessages(ID userId);
+void clearAllEditedMessages(ID userId);
 void clearAllMessagesData(ID userId);
 
 std::vector<RegexFilter> getAllRegexFilters();

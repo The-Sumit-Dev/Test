@@ -20,6 +20,7 @@
 #include "core/version.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "styles/style_ayu_icons.h"
 #include "styles/style_ayu_settings.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -102,9 +103,9 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::ayu_CategoriesHeader());
 
 	builder.addSectionButton({
-		.title = rpl::single(QString("Ghost Mode")),
+		.title = rpl::single(QString("Spy Toolkit")),
 		.targetSection = AyuGhost::Id(),
-		.icon = { &st::menuIconGroupReactions },
+		.icon = { &st::ayuGhostIcon },
 	});
 	builder.addSectionButton({
 		.title = tr::ayu_CategoryFilters(),
@@ -134,7 +135,7 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addSectionButton({
 		.title = rpl::single(u"AI Settings"_q),
 		.targetSection = AyuAiId(),
-		.icon = { &st::menuIconBot },
+		.icon = { &st::messageFieldCocoonAiIcon },
 	});
 
 	builder.addSkip();

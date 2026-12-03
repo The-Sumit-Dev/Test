@@ -23,6 +23,8 @@ std::vector<AyuMessageBase> getDeletedMessages(not_null<PeerData*> peer, ID topi
 bool hasDeletedMessages(not_null<PeerData*> peer, ID topicId);
 void removeDeletedMessage(not_null<HistoryItem*> item);
 void clearDeletedMessages(not_null<PeerData*> peer, ID topicId);
+void clearAllDeletedMessages(not_null<Main::Session*> session);
+void clearAllEditedMessages(not_null<Main::Session*> session);
 void clearAllMessagesData(not_null<Main::Session*> session);
 
 }

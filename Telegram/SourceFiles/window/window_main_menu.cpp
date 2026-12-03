@@ -782,67 +782,122 @@ void MainMenu::setupMenu() {
 			controller->showPeerHistory(controller->session().user());
 		});
 
-		if (settings.showLReadToggleInDrawer()) {
-			addAction(
-				tr::ayu_LReadMessages(),
-				{&st::ayuLReadMenuIcon}
-			)->setClickedCallback([=]() mutable
-			{
-				auto &ghost = AyuSettings::ghost(&controller->session());
-				const auto prev = ghost.sendReadMessages();
-				ghost.setSendReadMessages(false);
+		if (settings.showLReadToggleInDrawer() || settings.showSReadToggleInDrawer()) {
+			const auto readToggle = addAction(
+				rpl::single(u"Mark All as Read"_q),
+				{&st::ayuSReadMenuIcon});
+			const auto readWrap = _menu->add(
+				object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+					_menu,
+					object_ptr<Ui::VerticalLayout>(_menu)));
+			readWrap->hide(anim::type::instant);
+			const auto readInner = readWrap->entity();
 
-				const auto chats = controller->session().data().chatsList();
-				MarkAsReadChatList(chats);
-
-				ghost.setSendReadMessages(prev);
+			readToggle->setClickedCallback([=] {
+				readWrap->toggle(!readWrap->toggled(), anim::type::normal);
 			});
-		}
 
-		if (settings.showSReadToggleInDrawer()) {
-			auto callback = [=](Fn<void()> &&close) mutable {
-				auto &ghost = AyuSettings::ghost(&controller->session());
-				const auto prev = ghost.sendReadMessages();
-				ghost.setSendReadMessages(true);
-
-				auto chats = controller->session().data().chatsList();
-				MarkAsReadChatList(chats);
-
-				// slight delay for forums to send packets
-				dispatchToMainThread(crl::guard(controller, [=] {
+			if (settings.showLReadToggleInDrawer()) {
+				AddButtonWithIcon(
+					readInner,
+					tr::ayu_LReadMessages(),
+					st::mainMenuButton,
+					{&st::ayuLReadMenuIcon}
+				)->setClickedCallback([=]() mutable {
 					auto &ghost = AyuSettings::ghost(&controller->session());
-					ghost.setSendReadMessages(prev);
-				}), 200);
-				close();
-			};
+					const auto prev = ghost.sendReadMessages();
+					ghost.setSendReadMessages(false);
 
-			addAction(
-				tr::ayu_SReadMessages(),
-				{&st::ayuSReadMenuIcon}
-			)->setClickedCallback([=]
-			{
-				auto box = Ui::MakeConfirmBox({
-					.text = tr::ayu_ReadConfirmationBoxQuestion(),
-					.confirmed = callback,
-					.confirmText = tr::ayu_ReadConfirmationBoxActionText()
+					const auto chats = controller->session().data().chatsList();
+					MarkAsReadChatList(chats);
+
+					ghost.setSendReadMessages(prev);
 				});
-				Ui::show(std::move(box));
-			});
+			}
+
+			if (settings.showSReadToggleInDrawer()) {
+				auto callback = [=](Fn<void()> &&close) mutable {
+					auto &ghost = AyuSettings::ghost(&controller->session());
+					const auto prev = ghost.sendReadMessages();
+					ghost.setSendReadMessages(true);
+
+					auto chats = controller->session().data().chatsList();
+					MarkAsReadChatList(chats);
+
+					// slight delay for forums to send packets
+					dispatchToMainThread(crl::guard(controller, [=] {
+						auto &ghost = AyuSettings::ghost(&controller->session());
+						ghost.setSendReadMessages(prev);
+					}), 200);
+					close();
+				};
+
+				AddButtonWithIcon(
+					readInner,
+					tr::ayu_SReadMessages(),
+					st::mainMenuButton,
+					{&st::ayuSReadMenuIcon}
+				)->setClickedCallback([=] {
+					auto box = Ui::MakeConfirmBox({
+						.text = tr::ayu_ReadConfirmationBoxQuestion(),
+						.confirmed = callback,
+						.confirmText = tr::ayu_ReadConfirmationBoxActionText()
+					});
+					Ui::show(std::move(box));
+				});
+			}
 		}
 
-		addAction(
+		const auto clearToggle = addAction(
+			rpl::single(u"Clear Storage"_q),
+			{ &st::menuIconDelete });
+		const auto clearWrap = _menu->add(
+			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+				_menu,
+				object_ptr<Ui::VerticalLayout>(_menu)));
+		clearWrap->hide(anim::type::instant);
+		const auto clearInner = clearWrap->entity();
+
+		clearToggle->setClickedCallback([=] {
+			clearWrap->toggle(!clearWrap->toggled(), anim::type::normal);
+		});
+
+		AddButtonWithIcon(
+			clearInner,
 			rpl::single(u"Clear Deleted Messages"_q),
+			st::mainMenuButton,
 			{ &st::menuIconDelete }
 		)->setClickedCallback([=] {
 			controller->show(Ui::MakeConfirmBox({
 				.text = rpl::single(
-					u"Clear all saved deleted and edited messages across all chats?"_q),
+					u"Clear all saved deleted messages across all chats?"_q),
 				.confirmed = crl::guard(controller, [=](Fn<void()> &&close) {
-					AyuMessages::clearAllMessagesData(&controller->session());
+					AyuMessages::clearAllDeletedMessages(&controller->session());
 					controller->session().data().histories().clearAyuDeletedMessages();
 					close();
 					controller->showToast(
-						u"Cleared all deleted and edited messages."_q);
+						u"Cleared all deleted messages."_q);
+				}),
+				.confirmText = tr::ayu_ClearDeletedMessagesActionText(),
+				.cancelText = tr::lng_cancel(),
+				.confirmStyle = &st::attentionBoxButton,
+			}));
+		});
+
+		AddButtonWithIcon(
+			clearInner,
+			rpl::single(u"Clear Edited Messages"_q),
+			st::mainMenuButton,
+			{ &st::ayuEditsHistoryIcon }
+		)->setClickedCallback([=] {
+			controller->show(Ui::MakeConfirmBox({
+				.text = rpl::single(
+					u"Clear all saved edited messages across all chats?"_q),
+				.confirmed = crl::guard(controller, [=](Fn<void()> &&close) {
+					AyuMessages::clearAllEditedMessages(&controller->session());
+					close();
+					controller->showToast(
+						u"Cleared all edited messages."_q);
 				}),
 				.confirmText = tr::ayu_ClearDeletedMessagesActionText(),
 				.cancelText = tr::lng_cancel(),

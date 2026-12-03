@@ -4,7 +4,7 @@
 // but be respectful and credit the original author.
 //
 // Copyright @Radolyn, 2026
-#include "ayu/features/ai/ollama_ai.h"
+#include "ayu/features/ai/ai_client.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -584,14 +584,14 @@ uint64 Client::requestChat(
 	const auto &meta = MetaFor(req.provider);
 	if (meta.protocol == WireProtocol::None) {
 		if (fail) {
-			fail(u"AI provider is disabled. Select a provider in AyuGram Preferences -> AI Settings."_q);
+			fail(u"AI provider is disabled. Select a provider in Customizations -> AI Settings."_q);
 		}
 		return 0;
 	}
 	const auto apiKey = req.apiKey.trimmed();
 	if (meta.requiresApiKey && apiKey.isEmpty()) {
 		if (fail) {
-			fail(u"%1 API key is not configured. Open AyuGram Preferences -> AI Settings to check and save your key."_q
+			fail(u"%1 API key is not configured. Open Customizations -> AI Settings to check and save your key."_q
 				.arg(QString::fromLatin1(meta.name)));
 		}
 		return 0;

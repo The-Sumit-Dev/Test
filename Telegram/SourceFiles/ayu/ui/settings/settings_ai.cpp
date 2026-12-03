@@ -8,13 +8,15 @@
 
 #include "api/api_compose_with_ai.h"
 #include "ayu/ayu_settings.h"
-#include "ayu/features/ai/ollama_ai.h"
+#include "ayu/features/ai/ai_client.h"
 #include "ayu/ui/settings/ayu_builder.h"
 #include "ayu/ui/settings/settings_main.h"
+#include "info/info_wrap_widget.h"
 #include "lang_auto.h"
 #include "settings/sections/settings_shortcuts.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "styles/style_ayu_icons.h"
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -26,6 +28,7 @@
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/fields/password_input.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -191,6 +194,8 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 
 			struct State {
 				bool checking = false;
+				bool keyVisible = false;
+				bool syncingKey = false;
 				rpl::variable<QString> status;
 				rpl::variable<QString> keyPlaceholder;
 			};
@@ -223,22 +228,118 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 					AyuSettings::getInstance().aiCustomEndpoint()),
 				st::settingsCheckboxPadding);
 
-			const auto keyInput = layout->add(
-				object_ptr<Ui::InputField>(
-					layout,
-					st::defaultInputField,
-					Ui::InputField::Mode::SingleLine,
-					state->keyPlaceholder.value(),
-					AyuSettings::getInstance().activeAiApiKey()),
+			const auto keyRow = layout->add(
+				object_ptr<Ui::RpWidget>(layout),
 				st::settingsCheckboxPadding);
+			const auto keyMasked = Ui::CreateChild<Ui::PasswordInput>(
+				keyRow,
+				st::defaultInputField,
+				state->keyPlaceholder.value(),
+				AyuSettings::getInstance().activeAiApiKey());
+			const auto keyPlain = Ui::CreateChild<Ui::InputField>(
+				keyRow,
+				st::defaultInputField,
+				Ui::InputField::Mode::SingleLine,
+				state->keyPlaceholder.value(),
+				AyuSettings::getInstance().activeAiApiKey());
+			const auto eyeButton = Ui::CreateChild<Ui::IconButton>(
+				keyRow,
+				st::defaultIconButton);
+			const auto verifyIconButton = Ui::CreateChild<Ui::IconButton>(
+				keyRow,
+				st::defaultIconButton);
+			verifyIconButton->setIconOverride(
+				&st::menuIconSelect,
+				&st::menuIconSelect);
 
-			const auto verifyButton = layout->add(
+			const auto updateEyeIcon = [=] {
+				const auto icon = state->keyVisible
+					? &st::menuIconStealth
+					: &st::menuIconShowInChat;
+				eyeButton->setIconOverride(icon, icon);
+			};
+			const auto setKeyVisible = [=](bool visible) {
+				state->keyVisible = visible;
+				keyMasked->setVisible(!visible);
+				keyPlain->setVisible(visible);
+				updateEyeIcon();
+			};
+			setKeyVisible(false);
+
+			rpl::combine(
+				keyRow->widthValue(),
+				keyMasked->heightValue(),
+				keyPlain->heightValue()
+			) | rpl::on_next([=](int width, int maskedH, int plainH) {
+				const auto rowHeight = std::max({
+					maskedH,
+					plainH,
+					eyeButton->height(),
+					verifyIconButton->height(),
+				});
+				const auto buttonsWidth = eyeButton->width()
+					+ verifyIconButton->width()
+					+ st::settingsCheckboxesSkip;
+				const auto fieldWidth = std::max(0, width - buttonsWidth);
+				keyRow->resize(width, rowHeight);
+				keyMasked->resize(fieldWidth, maskedH);
+				keyPlain->resize(fieldWidth, plainH);
+				keyMasked->moveToLeft(0, (rowHeight - maskedH) / 2);
+				keyPlain->moveToLeft(0, (rowHeight - plainH) / 2);
+				verifyIconButton->moveToRight(
+					0,
+					(rowHeight - verifyIconButton->height()) / 2);
+				eyeButton->moveToRight(
+					verifyIconButton->width(),
+					(rowHeight - eyeButton->height()) / 2);
+			}, keyRow->lifetime());
+
+			QObject::connect(
+				keyMasked,
+				&Ui::MaskedInputField::changed,
+				keyRow,
+				[=] {
+					if (state->syncingKey) {
+						return;
+					}
+					state->syncingKey = true;
+					keyPlain->setText(keyMasked->getLastText());
+					state->syncingKey = false;
+				});
+			keyPlain->changes() | rpl::on_next([=] {
+				if (state->syncingKey) {
+					return;
+				}
+				state->syncingKey = true;
+				keyMasked->setText(keyPlain->getLastText());
+				state->syncingKey = false;
+			}, keyPlain->lifetime());
+
+			eyeButton->setClickedCallback([=] {
+				setKeyVisible(!state->keyVisible);
+				if (state->keyVisible) {
+					keyPlain->setFocus();
+				} else {
+					keyMasked->setFocus();
+				}
+			});
+
+			const auto saveButton = layout->add(
 				object_ptr<Ui::RoundButton>(
 					layout,
-					rpl::single(u"Check & Save"_q),
+					rpl::single(u"Save"_q),
 					st::defaultActiveButton),
 				st::settingsCheckboxPadding
 					+ QMargins(0, st::settingsCheckboxesSkip, 0, 0));
+			layout->widthValue(
+			) | rpl::on_next([=](int width) {
+				const auto inner = width
+					- st::settingsCheckboxPadding.left()
+					- st::settingsCheckboxPadding.right();
+				if (inner > 0) {
+					saveButton->setFullWidth(inner);
+				}
+			}, saveButton->lifetime());
 
 			layout->add(
 				object_ptr<Ui::FlatLabel>(
@@ -251,9 +352,31 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 			const auto weakLayout = QPointer<Ui::VerticalLayout>(layout);
 			const auto weakEndpointWrap = QPointer<Ui::SlideWrap<Ui::VerticalLayout>>(endpointWrap);
 			const auto weakEndpoint = QPointer<Ui::InputField>(endpointInput);
-			const auto weakInput = QPointer<Ui::InputField>(keyInput);
-			const auto weakButton = QPointer<Ui::RoundButton>(verifyButton);
+			const auto weakMasked = QPointer<Ui::PasswordInput>(keyMasked);
+			const auto weakPlain = QPointer<Ui::InputField>(keyPlain);
+			const auto weakSaveButton = QPointer<Ui::RoundButton>(saveButton);
 			const auto controller = ctx.controller;
+
+			const auto currentKeyText = [=] {
+				if (state->keyVisible && weakPlain) {
+					return weakPlain->getLastText().trimmed();
+				}
+				if (weakMasked) {
+					return weakMasked->getLastText().trimmed();
+				}
+				return QString();
+			};
+			const auto showKeyError = [=](bool focus) {
+				if (state->keyVisible && weakPlain) {
+					if (focus) {
+						weakPlain->showError();
+					} else {
+						weakPlain->showErrorNoFocus();
+					}
+				} else if (weakMasked) {
+					weakMasked->showError();
+				}
+			};
 
 			const auto syncUiToProvider = [=](AiProvider provider, bool instant) {
 				state->keyPlaceholder = Ayu::Ai::ProviderApiKeyPlaceholder(provider);
@@ -263,27 +386,52 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 						Ayu::Ai::ProviderUsesCustomEndpoint(provider),
 						instant ? anim::type::instant : anim::type::normal);
 				}
-				if (weakInput) {
-					const auto savedKey = AyuSettings::getInstance().aiApiKey(provider);
-					if (weakInput->getLastText() != savedKey) {
-						weakInput->setText(savedKey);
-					}
-					weakInput->hideError();
+				const auto savedKey = AyuSettings::getInstance().aiApiKey(provider);
+				state->syncingKey = true;
+				if (weakMasked && weakMasked->getLastText() != savedKey) {
+					weakMasked->setText(savedKey);
 				}
+				if (weakPlain && weakPlain->getLastText() != savedKey) {
+					weakPlain->setText(savedKey);
+				}
+				state->syncingKey = false;
+				if (weakMasked) {
+					weakMasked->hideError();
+				}
+				if (weakPlain) {
+					weakPlain->hideError();
+				}
+				setKeyVisible(false);
 			};
 
 			syncUiToProvider(AyuSettings::getInstance().aiProvider(), true);
 			AyuSettings::getInstance().aiProviderChanges(
 			) | rpl::on_next([=](AiProvider provider) {
 				state->checking = false;
-				if (weakButton) {
-					weakButton->setText(rpl::single(u"Check & Save"_q));
+				if (weakSaveButton) {
+					weakSaveButton->setText(rpl::single(u"Save"_q));
 				}
 				syncUiToProvider(provider, false);
 			}, layout->lifetime());
 
-			const auto runCheckAndSave = [=] {
-				if (state->checking || !weakInput) {
+			const auto goBack = [=] {
+				if (!weakLayout) {
+					return;
+				}
+				for (auto p = weakLayout->parentWidget();
+					p != nullptr;
+					p = p->parentWidget()) {
+					if (const auto wrap = dynamic_cast<Info::WrapWidget*>(p)) {
+						wrap->showBackFromStackInternal(
+							Window::SectionShow(anim::type::normal));
+						return;
+					}
+				}
+				controller->showSettings(AyuMain::Id());
+			};
+
+			const auto runVerifyOnly = [=] {
+				if (state->checking) {
 					return;
 				}
 				const auto &settings = AyuSettings::getInstance();
@@ -291,7 +439,7 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 				if (provider == AiProvider::None) {
 					return;
 				}
-				const auto key = weakInput->getLastText().trimmed();
+				const auto key = currentKeyText();
 				const auto customEndpoint = weakEndpoint
 					? weakEndpoint->getLastText().trimmed()
 					: QString();
@@ -305,7 +453,7 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 					return;
 				}
 				if (Ayu::Ai::ProviderRequiresApiKey(provider) && key.isEmpty()) {
-					weakInput->showError();
+					showKeyError(true);
 					state->status = u"Please enter your %1 API key first."_q
 						.arg(Ayu::Ai::ProviderName(provider));
 					return;
@@ -314,10 +462,7 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 				const auto model = ActiveModelLabel();
 				const auto providerName = Ayu::Ai::ProviderName(provider);
 				state->checking = true;
-				if (weakButton) {
-					weakButton->setText(rpl::single(u"Checking..."_q));
-				}
-				state->status = u"Checking %1 (%2)..."_q.arg(providerName, model);
+				state->status = u"Verifying %1 (%2)..."_q.arg(providerName, model);
 
 				Ayu::Ai::Client::instance().checkConfiguration(
 					provider,
@@ -329,43 +474,78 @@ void BuildCredentialsSection(SectionBuilder &builder) {
 							return;
 						}
 						state->checking = false;
-						if (weakButton) {
-							weakButton->setText(rpl::single(u"Check & Save"_q));
-						}
-						auto &s = AyuSettings::getInstance();
-						s.setAiProvider(provider);
-						s.setAiModel(provider, model);
-						s.setAiApiKey(provider, key);
-						if (Ayu::Ai::ProviderUsesCustomEndpoint(provider)) {
-							s.setAiCustomEndpoint(customEndpoint);
-						}
-						state->status = u"Verified and saved for %1 (%2)."_q
+						state->status = u"Verified %1 (%2). Click Save to apply and go back."_q
 							.arg(providerName, model);
 						controller->showToast(
-							u"%1 verified and saved."_q.arg(providerName));
+							u"%1 verified."_q.arg(providerName));
 					},
 					[=](const QString &error) {
 						if (!weakLayout) {
 							return;
 						}
 						state->checking = false;
-						if (weakButton) {
-							weakButton->setText(rpl::single(u"Check & Save"_q));
-						}
-						if (weakInput) {
-							weakInput->showErrorNoFocus();
-						}
+						showKeyError(false);
 						state->status = error;
 						controller->showToast(error);
 					});
 			};
 
-			verifyButton->setClickedCallback(runCheckAndSave);
-			keyInput->submits() | rpl::on_next(
-				runCheckAndSave,
-				keyInput->lifetime());
+			const auto runSaveAndBack = [=] {
+				if (state->checking) {
+					return;
+				}
+				auto &s = AyuSettings::getInstance();
+				const auto provider = s.aiProvider();
+				if (provider == AiProvider::None) {
+					goBack();
+					return;
+				}
+				const auto key = currentKeyText();
+				const auto customEndpoint = weakEndpoint
+					? weakEndpoint->getLastText().trimmed()
+					: QString();
+
+				if (Ayu::Ai::ProviderUsesCustomEndpoint(provider)
+					&& customEndpoint.isEmpty()) {
+					if (weakEndpoint) {
+						weakEndpoint->showError();
+					}
+					state->status = u"Please enter an OpenAI-compatible Endpoint URL."_q;
+					return;
+				}
+				if (Ayu::Ai::ProviderRequiresApiKey(provider) && key.isEmpty()) {
+					showKeyError(true);
+					state->status = u"Please enter your %1 API key first."_q
+						.arg(Ayu::Ai::ProviderName(provider));
+					return;
+				}
+
+				const auto model = ActiveModelLabel();
+				const auto providerName = Ayu::Ai::ProviderName(provider);
+				s.setAiProvider(provider);
+				s.setAiModel(provider, model);
+				s.setAiApiKey(provider, key);
+				if (Ayu::Ai::ProviderUsesCustomEndpoint(provider)) {
+					s.setAiCustomEndpoint(customEndpoint);
+				}
+				setKeyVisible(false);
+				controller->showToast(
+					u"%1 settings saved."_q.arg(providerName));
+				goBack();
+			};
+
+			verifyIconButton->setClickedCallback(runVerifyOnly);
+			saveButton->setClickedCallback(runSaveAndBack);
+			QObject::connect(
+				keyMasked,
+				&Ui::MaskedInputField::submitted,
+				keyRow,
+				runVerifyOnly);
+			keyPlain->submits() | rpl::on_next(
+				runVerifyOnly,
+				keyPlain->lifetime());
 			endpointInput->submits() | rpl::on_next(
-				runCheckAndSave,
+				runVerifyOnly,
 				endpointInput->lifetime());
 
 			return {
@@ -403,7 +583,7 @@ const auto kMeta = BuildHelper({
 	.id = AyuAi::Id(),
 	.parentId = AyuMain::Id(),
 	.title = u"AI Settings"_q,
-	.icon = &st::menuIconBot,
+	.icon = &st::messageFieldCocoonAiIcon,
 }, [](SectionBuilder &builder) {
 	builder.addSkip();
 	BuildProviderSection(builder);

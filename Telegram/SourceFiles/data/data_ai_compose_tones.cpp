@@ -31,55 +31,98 @@ void AiComposeTones::refresh() {
 }
 
 void AiComposeTones::refreshWithHash(uint64 hash) {
-	Q_UNUSED(hash);
-	if (!_list.empty()) {
+	if (_list.empty()) {
+		_list = {
+			AiComposeTone{
+				.slug = u"friendly"_q,
+				.title = u"Friendly"_q,
+				.prompt = u"warm, friendly, approachable, and conversational"_q,
+				.isDefault = true,
+				.defaultType = u"friendly"_q,
+			},
+			AiComposeTone{
+				.slug = u"professional"_q,
+				.title = u"Professional"_q,
+				.prompt = u"clear, polite, professional, and well-structured"_q,
+				.isDefault = true,
+				.defaultType = u"professional"_q,
+			},
+			AiComposeTone{
+				.slug = u"casual"_q,
+				.title = u"Casual"_q,
+				.prompt = u"relaxed, natural, and casual"_q,
+				.isDefault = true,
+				.defaultType = u"casual"_q,
+			},
+			AiComposeTone{
+				.slug = u"concise"_q,
+				.title = u"Concise"_q,
+				.prompt = u"brief, direct, and concise while keeping full meaning"_q,
+				.isDefault = true,
+				.defaultType = u"concise"_q,
+			},
+			AiComposeTone{
+				.slug = u"formal"_q,
+				.title = u"Formal"_q,
+				.prompt = u"formal, respectful, and polished"_q,
+				.isDefault = true,
+				.defaultType = u"formal"_q,
+			},
+			AiComposeTone{
+				.slug = u"witty"_q,
+				.title = u"Witty"_q,
+				.prompt = u"lighthearted, clever, and engaging"_q,
+				.isDefault = true,
+				.defaultType = u"witty"_q,
+			},
+		};
+		_updates.fire({});
+	}
+
+	if (_refreshRequestId) {
+		if (hash == 0) {
+			_pendingRefresh = PendingRefresh::Full;
+		} else if (_pendingRefresh == PendingRefresh::None) {
+			_pendingRefresh = PendingRefresh::Incremental;
+		}
 		return;
 	}
-	_list = {
-		AiComposeTone{
-			.slug = u"friendly"_q,
-			.title = u"Friendly"_q,
-			.prompt = u"warm, friendly, approachable, and conversational"_q,
-			.isDefault = true,
-			.defaultType = u"friendly"_q,
-		},
-		AiComposeTone{
-			.slug = u"professional"_q,
-			.title = u"Professional"_q,
-			.prompt = u"clear, polite, professional, and well-structured"_q,
-			.isDefault = true,
-			.defaultType = u"professional"_q,
-		},
-		AiComposeTone{
-			.slug = u"casual"_q,
-			.title = u"Casual"_q,
-			.prompt = u"relaxed, natural, and casual"_q,
-			.isDefault = true,
-			.defaultType = u"casual"_q,
-		},
-		AiComposeTone{
-			.slug = u"concise"_q,
-			.title = u"Concise"_q,
-			.prompt = u"brief, direct, and concise while keeping full meaning"_q,
-			.isDefault = true,
-			.defaultType = u"concise"_q,
-		},
-		AiComposeTone{
-			.slug = u"formal"_q,
-			.title = u"Formal"_q,
-			.prompt = u"formal, respectful, and polished"_q,
-			.isDefault = true,
-			.defaultType = u"formal"_q,
-		},
-		AiComposeTone{
-			.slug = u"witty"_q,
-			.title = u"Witty"_q,
-			.prompt = u"lighthearted, clever, and engaging"_q,
-			.isDefault = true,
-			.defaultType = u"witty"_q,
-		},
-	};
-	_updates.fire({});
+	_refreshRequestId = _session->api().request(MTPaicompose_GetTones(
+		MTP_long(hash)
+	)).done([=](const MTPaicompose_Tones &result) {
+		_refreshRequestId = 0;
+		result.match([&](const MTPDaicompose_tones &data) {
+			_session->data().processUsers(data.vusers());
+			_hash = data.vhash().v;
+			for (const auto &raw : data.vtones().v) {
+				const auto parsed = parseTone(raw);
+				if (!parsed.emojiId) {
+					continue;
+				}
+				const auto key = parsed.isDefault
+					? parsed.defaultType
+					: parsed.slug;
+				for (auto &local : _list) {
+					const auto localKey = local.isDefault
+						? local.defaultType
+						: local.slug;
+					if (localKey.compare(key, Qt::CaseInsensitive) == 0
+						|| local.title.compare(
+							parsed.title,
+							Qt::CaseInsensitive) == 0) {
+						local.emojiId = parsed.emojiId;
+						break;
+					}
+				}
+			}
+			_updates.fire({});
+		}, [](const MTPDaicompose_tonesNotModified &) {
+		});
+		finishRefresh();
+	}).fail([=] {
+		_refreshRequestId = 0;
+		finishRefresh();
+	}).send();
 }
 
 void AiComposeTones::parseTones(const QVector<MTPAiComposeTone> &list) {

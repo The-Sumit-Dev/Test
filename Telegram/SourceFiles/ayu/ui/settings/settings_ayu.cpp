@@ -664,8 +664,8 @@ void BuildSpyEssentials(SectionBuilder &builder, AyuSectionBuilder &ayu) {
 const auto kMeta = BuildHelper({
 	.id = AyuGhost::Id(),
 	.parentId = AyuMain::Id(),
-	.title = u"Ghost Mode"_q,
-	.icon = &st::menuIconGroupReactions,
+	.title = u"Spy Toolkit"_q,
+	.icon = &st::ayuGhostIcon,
 }, [](SectionBuilder &builder) {
 	auto ayu = AyuSectionBuilder(builder);
 
@@ -680,7 +680,7 @@ const auto kMeta = BuildHelper({
 } // namespace
 
 rpl::producer<QString> AyuGhost::title() {
-	return rpl::single(QString("Ghost Mode"));
+	return rpl::single(QString("Spy Toolkit"));
 }
 
 AyuGhost::AyuGhost(

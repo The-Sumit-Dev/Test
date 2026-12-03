@@ -137,14 +137,14 @@ jobs:
           %TBUILD%\tdesktop\Telegram\build\prepare\win.bat silent
 
       - name: Save ThirdParty cache
-        if: steps.cache-third-party.outputs.cache-hit != 'true' && !contains(steps.cache-third-party.outputs.matched-key, env.CACHE_KEY)
+        if: steps.cache-third-party.outputs.cache-hit != 'true' && !contains(steps.cache-third-party.outputs.cache-matched-key, env.CACHE_KEY)
         uses: actions/cache/save@v4
         with:
           path: ${{ env.TBUILD }}\ThirdParty
           key: ${{ runner.OS }}-${{ runner.arch }}-ayu-third-party-${{ env.CACHE_KEY }}-${{ github.run_id }}
 
       - name: Save Libraries cache
-        if: steps.cache-libs.outputs.cache-hit != 'true' && !contains(steps.cache-libs.outputs.matched-key, env.CACHE_KEY)
+        if: steps.cache-libs.outputs.cache-hit != 'true' && !contains(steps.cache-libs.outputs.cache-matched-key, env.CACHE_KEY)
         uses: actions/cache/save@v4
         with:
           path: ${{ env.LibrariesPath }}
