@@ -7472,9 +7472,7 @@ void HistoryWidget::updateAiButtonVisibility() {
 	}
 	const auto shown = !hidden;
 	_aiButton->setVisible(shown);
-	if (shown) {
-		updateAiButtonGeometry();
-	}
+	updateControlsGeometry();
 	if (_aiTooltipManager) {
 		_aiTooltipManager->updateVisibility(shown);
 	}
@@ -7566,9 +7564,17 @@ void HistoryWidget::updateAiButtonGeometry() {
 	if (_aiButton->isHidden()) {
 		return;
 	}
-	const auto x = _attachToggle->x() - st::historyAiComposeButtonPosition.x();
-	const auto y = _field->y() + st::historyAiComposeButtonPosition.y();
-	_aiButton->move(x, y);
+	const auto &settings = AyuSettings::getInstance();
+	auto left = st::historySendRight;
+	if (_botMenu.button) {
+		left += st::historyBotMenuSkip + _botMenu.button->width();
+	}
+	if (settings.showAttachButtonInMessageField()) {
+		left += _attachToggle->width();
+	}
+	const auto y = _send->y()
+		+ (_attachToggle->height() - _aiButton->height()) / 2;
+	_aiButton->moveToLeft(left, y);
 	if (_aiTooltipManager) {
 		_aiTooltipManager->updateGeometry();
 	}
@@ -7633,6 +7639,9 @@ void HistoryWidget::moveFieldControls() {
 	if (settings.showAttachButtonInMessageField()) {
 		_attachToggle->moveToLeft(left, buttonsBottom);
 	left += _attachToggle->width();
+	}
+	if (!_aiButton->isHidden()) {
+		left += _aiButton->width();
 	}
 	if (_sendAs) {
 		_sendAs->moveToLeft(left, buttonsBottom);
@@ -7718,6 +7727,7 @@ void HistoryWidget::updateFieldSize() {
 	const auto kbShowShown = _history && !_kbShown && _keyboard->hasMarkup();
 	auto fieldWidth = width()
 		- (settings.showAttachButtonInMessageField() ? _attachToggle->width() : 0)
+		- (!_aiButton->isHidden() ? _aiButton->width() : 0)
 		- st::historySendRight
 		- _send->width()
 		- (settings.showEmojiButtonInMessageField() ? _tabbedSelectorToggle->width() : 0);

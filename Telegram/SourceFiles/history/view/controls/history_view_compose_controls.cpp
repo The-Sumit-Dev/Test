@@ -4974,6 +4974,7 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 			: 0)
 		- (((_attachToggle && settings.showAttachButtonInMessageField()) || _sendAs) ? _st.padding.left() : _st.fieldLeft)
 		- (_attachToggle && settings.showAttachButtonInMessageField() ? _attachToggle->width() : 0)
+		- (!_aiButton->isHidden() ? _aiButton->width() : 0)
 		- (_botMenu.button
 			? (st::historyBotMenuSkip + _botMenu.button->width())
 			: 0)
@@ -5040,6 +5041,9 @@ void ComposeControls::updateControlsGeometry(QSize size) {
 	if (_attachToggle && settings.showAttachButtonInMessageField()) {
 		_attachToggle->moveToLeft(left, buttonsTop);
 		left += _attachToggle->width();
+	}
+	if (!_aiButton->isHidden()) {
+		left += _aiButton->width();
 	}
 	if (_sendAs) {
 		_sendAs->moveToLeft(left, buttonsTop);
@@ -5206,9 +5210,7 @@ void ComposeControls::updateAiButtonVisibility() {
 	}
 	const auto shown = !hidden;
 	_aiButton->setVisible(shown);
-	if (shown) {
-		updateAiButtonGeometry();
-	}
+	updateControlsGeometry(_wrap->size());
 	if (_aiTooltipManager) {
 		_aiTooltipManager->updateVisibility(shown);
 	}
@@ -5286,10 +5288,21 @@ void ComposeControls::updateAiButtonGeometry() {
 	if (_aiButton->isHidden()) {
 		return;
 	}
-	const auto anchorLeft = _attachToggle ? _attachToggle->x() : _field->x();
-	const auto x = anchorLeft - st::historyAiComposeButtonPosition.x();
-	const auto y = _field->y() + st::historyAiComposeButtonPosition.y();
-	_aiButton->move(x, y);
+	const auto &settings = AyuSettings::getInstance();
+	const auto commentsShown = _commentsShown
+		&& !_commentsShown->isHidden();
+	auto left = commentsShown
+		? (_commentsShown->width() + _st.commentsSkip)
+		: 0;
+	left += (_attachToggle || _sendAs) ? _st.padding.left() : _st.fieldLeft;
+	if (_botMenu.button) {
+		left += st::historyBotMenuSkip + _botMenu.button->width();
+	}
+	if (_attachToggle && settings.showAttachButtonInMessageField()) {
+		left += _attachToggle->width();
+	}
+	const auto y = _send->y() + (_st.attach.height - _aiButton->height()) / 2;
+	_aiButton->moveToLeft(left, y);
 	if (_aiTooltipManager) {
 		_aiTooltipManager->updateGeometry();
 	}
